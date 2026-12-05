@@ -47,10 +47,12 @@ public final class PyFlinkPackagingUtils {
         if (parent != null) {
             Files.createDirectories(parent);
         }
+        Path absoluteArchive = targetArchive.toAbsolutePath();
         try (OutputStream output = Files.newOutputStream(targetArchive);
              ZipOutputStream zip = new ZipOutputStream(output);
              java.util.stream.Stream<Path> paths = Files.walk(sourceDirectory)) {
             paths.filter(Files::isRegularFile)
+                .filter(path -> !path.toAbsolutePath().equals(absoluteArchive))
                 .forEach(path -> addEntry(zip, sourceDirectory, path));
         }
         return targetArchive;

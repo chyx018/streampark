@@ -185,9 +185,10 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
         AssertUtils.required(
             FsOperator.lfs().exists(pythonVenv), pythonVenv + " file does not exist");
 
+        String pythonExecutable = pythonExecutable(request);
         configuration.set(PythonOptions.PYTHON_ARCHIVES, pythonVenv);
-        configuration.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, Constants.PYTHON_EXECUTABLE);
-        configuration.set(PythonOptions.PYTHON_EXECUTABLE, Constants.PYTHON_EXECUTABLE);
+        configuration.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, pythonExecutable);
+        configuration.set(PythonOptions.PYTHON_EXECUTABLE, pythonExecutable);
 
         if (StringUtils.isBlank(System.getenv(ConfigConstants.ENV_FLINK_OPT_DIR))) {
             String flinkOptPath = request.flinkVersion().getFlinkHome() + "/opt";
@@ -198,6 +199,17 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
                     + "="
                     + flinkOptPath);
         }
+    }
+
+    /** Resolve the Python executable from job configuration, falling back to the client default. */
+    private String pythonExecutable(SubmitRequest request) {
+        Object configured = request.properties().get("python.executable");
+        if (configured == null || configured.toString().trim().isEmpty()) {
+            configured = request.properties().get("python.client.executable");
+        }
+        return configured == null || configured.toString().trim().isEmpty()
+            ? Constants.PYTHON_EXECUTABLE
+            : configured.toString().trim();
     }
 
     /** Applies job identity, arguments, deployment target, and fixed job ID. */

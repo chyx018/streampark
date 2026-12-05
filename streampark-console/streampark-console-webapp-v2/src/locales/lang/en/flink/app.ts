@@ -28,6 +28,8 @@ export default {
     buildColumn: 'Build',
     taskColumn: 'Task',
     jobType: 'Job Type',
+    pythonScript: 'Python Script',
+    pythonVenv: 'venv Archive',
     appType: 'Application Type',
     deployMode: 'Deploy Mode',
     historyVersion: 'History Version',

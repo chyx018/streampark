@@ -36,6 +36,7 @@ const router = useRouter()
 
 const app = reactive<Partial<AppListRecord>>({})
 const appNotRunning = ref(true)
+const isPyFlink = computed(() => app.jobType === JobTypeEnum.PYFLINK)
 const externalLinks = ref<ExternalLink[]>([])
 const requestModalVisible = ref(false)
 const requestApiName = ref('')
@@ -154,6 +155,12 @@ onUnmounted(() => pause())
             </n-descriptions-item>
             <n-descriptions-item :label="t('flink.app.deployMode')">
                 {{ deployModeLabel(app.deployMode) }}
+            </n-descriptions-item>
+            <n-descriptions-item v-if="isPyFlink" :label="t('flink.app.pythonScript')">
+                {{ app.jar || '-' }}
+            </n-descriptions-item>
+            <n-descriptions-item v-if="isPyFlink" :label="t('flink.app.pythonVenv')">
+                python/venv.zip
             </n-descriptions-item>
             <n-descriptions-item :label="t('flink.app.owner')">
                 {{ app.nickName || app.userName }}

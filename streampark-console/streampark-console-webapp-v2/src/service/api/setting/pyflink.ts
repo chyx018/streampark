@@ -31,6 +31,21 @@ export interface PyFlinkCheckResult {
     commands: string[]
 }
 
+export interface PyFlinkBuildResult {
+    success: boolean
+    archive: string | null
+    logs: string[]
+}
+
 export function fetchPyFlinkCheck(data: PyFlinkCheckRequest) {
     return request.Post<PyFlinkCheckResult>('/flink/pyflink/check', data)
+}
+
+export function fetchPyFlinkBuild(data: {
+    pythonHome: string
+    requirementsFile: string
+    pyflinkVersion: string
+    buildDirectory: string
+}) {
+    return request.Post<PyFlinkBuildResult>('/flink/pyflink/build', data)
 }

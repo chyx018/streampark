@@ -112,9 +112,16 @@ public final class YarnApplicationClient extends AbstractYarnClient {
 
             flinkConfig.set(YarnConfigOptions.SHIP_FILES, shipFiles);
             flinkConfig.set(PythonOptions.PYTHON_FILES, userJar.getParentFile().getName());
+            Object configuredPython = submitRequest.properties().get("python.executable");
+            if (configuredPython == null || configuredPython.toString().trim().isEmpty()) {
+                configuredPython = submitRequest.properties().get("python.client.executable");
+            }
+            String pythonExecutable = configuredPython == null || configuredPython.toString().trim().isEmpty()
+                ? Constants.PYTHON_EXECUTABLE
+                : configuredPython.toString().trim();
             flinkConfig.set(PythonOptions.PYTHON_ARCHIVES, pyVenv);
-            flinkConfig.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, Constants.PYTHON_EXECUTABLE);
-            flinkConfig.set(PythonOptions.PYTHON_EXECUTABLE, Constants.PYTHON_EXECUTABLE);
+            flinkConfig.set(PythonOptions.PYTHON_CLIENT_EXECUTABLE, pythonExecutable);
+            flinkConfig.set(PythonOptions.PYTHON_EXECUTABLE, pythonExecutable);
 
             List<String> args = flinkConfig.get(ApplicationConfiguration.APPLICATION_ARGS);
             ArrayList<String> argsList = new ArrayList<>(args);

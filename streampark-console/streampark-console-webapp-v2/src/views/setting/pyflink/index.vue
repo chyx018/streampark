@@ -15,14 +15,16 @@
  * limitations under the License.
 -->
 <script setup lang="ts">
-import { fetchPyFlinkCheck } from '@/service/api/setting/pyflink'
-import type { PyFlinkCheckResult } from '@/service/api/setting/pyflink'
+import { fetchPyFlinkBuild, fetchPyFlinkCheck } from '@/service/api/setting/pyflink'
+import type { PyFlinkBuildResult, PyFlinkCheckResult } from '@/service/api/setting/pyflink'
 
 defineOptions({ name: 'PyFlinkSetting' })
 
 const { t } = useI18n()
 const loading = ref(false)
+const building = ref(false)
 const result = ref<PyFlinkCheckResult | null>(null)
+const buildResult = ref<PyFlinkBuildResult | null>(null)
 
 const form = reactive({
     pythonHome: '',
@@ -48,6 +50,25 @@ async function handleCheck() {
         result.value = null
     } finally {
         loading.value = false
+    }
+}
+
+async function handleBuild() {
+    building.value = true
+    try {
+        const response = await fetchPyFlinkBuild({
+            pythonHome: form.pythonHome,
+            requirementsFile: form.requirementsFile,
+            pyflinkVersion: form.pyflinkVersion,
+            buildDirectory: '',
+        })
+        if (!response.isSuccess) throwApiFailure(response, t('sys.api.apiRequestFailed'))
+        buildResult.value = response.data ?? null
+    } catch (error: any) {
+        showCatchError(error, t('sys.api.apiRequestFailed'))
+        buildResult.value = null
+    } finally {
+        building.value = false
     }
 }
 </script>
@@ -80,6 +101,9 @@ async function handleCheck() {
             <n-button type="primary" :loading="loading" @click="handleCheck">
                 {{ t('pyflink.check') }}
             </n-button>
+            <n-button type="primary" secondary :loading="building" @click="handleBuild">
+                {{ t('pyflink.build') }}
+            </n-button>
         </n-space>
 
         <n-alert
@@ -90,6 +114,16 @@ async function handleCheck() {
         >
             <p>{{ t('pyflink.pythonExecutable') }}: {{ result.pythonExecutable }}</p>
             <n-code :code="result.commands.join('\n')" language="bash" word-wrap />
+        </n-alert>
+
+        <n-alert
+            v-if="buildResult"
+            :type="buildResult.success ? 'success' : 'error'"
+            style="margin-top: 16px"
+            :title="buildResult.success ? t('pyflink.buildSuccess') : t('pyflink.buildFailed')"
+        >
+            <p v-if="buildResult.archive">{{ t('pyflink.archive') }}: {{ buildResult.archive }}</p>
+            <n-code :code="buildResult.logs.join('\n')" language="bash" word-wrap />
         </n-alert>
     </n-card>
 </template>

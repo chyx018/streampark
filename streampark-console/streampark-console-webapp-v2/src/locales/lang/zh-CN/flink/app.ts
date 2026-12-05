@@ -28,6 +28,8 @@ export default {
     buildColumn: '构建',
     taskColumn: 'Task',
     jobType: '作业类型',
+    pythonScript: 'Python 脚本',
+    pythonVenv: 'venv 归档',
     deployMode: '部署模式',
     historyVersion: '历史版本',
     resource: '资源',

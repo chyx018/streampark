@@ -19,7 +19,6 @@ package org.apache.streampark.common.util;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Paths;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,9 +43,24 @@ class PyFlinkEnvUtilsTest {
             "python3", "/tmp/venv", "/tmp/requirements.txt", "1.20.1");
         assertEquals(3, commands.size());
         assertEquals("python3 -m venv /tmp/venv", commands.get(0));
-        String pip = Paths.get("/tmp/venv", "bin", "pip").toString();
-        assertEquals(pip + " install apache-flink==1.20.1", commands.get(1));
-        assertEquals(pip + " install -r /tmp/requirements.txt", commands.get(2));
+        String venvPython = PyFlinkEnvUtils.venvPythonExecutable("/tmp/venv");
+        assertEquals(venvPython + " -m pip install apache-flink==1.20.1", commands.get(1));
+        assertEquals(venvPython + " -m pip install -r /tmp/requirements.txt", commands.get(2));
+    }
+
+    @Test
+    void shouldKeepPathsContainingSpacesAsSingleArguments() {
+        List<List<String>> commands = PyFlinkEnvUtils.buildVenvArgv(
+            "python3", "C:\\tmp my venv", "C:\\tmp my reqs.txt", "1.20.1");
+        assertEquals(List.of("python3", "-m", "venv", "C:\\tmp my venv"), commands.get(0));
+        assertEquals(
+            List.of(PyFlinkEnvUtils.venvPythonExecutable("C:\\tmp my venv"), "-m", "pip", "install",
+                "apache-flink==1.20.1"),
+            commands.get(1));
+        assertEquals(
+            List.of(PyFlinkEnvUtils.venvPythonExecutable("C:\\tmp my venv"), "-m", "pip", "install", "-r",
+                "C:\\tmp my reqs.txt"),
+            commands.get(2));
     }
 
     @Test

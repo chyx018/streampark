@@ -17,6 +17,8 @@
 
 package org.apache.streampark.common.util;
 
+import org.apache.commons.lang3.SystemUtils;
+
 import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -52,20 +54,49 @@ public final class PyFlinkEnvUtils {
                                                   String venvDirectory,
                                                   String requirementsFile,
                                                   String pyFlinkVersion) {
-        List<String> commands = new ArrayList<>();
-        commands.add(pythonExecutable + " -m venv " + quote(venvDirectory));
-        String pip = Paths.get(venvDirectory, "bin", "pip").toString();
-        File windowsPip = Paths.get(venvDirectory, "Scripts", "pip.exe").toFile();
-        if (windowsPip.isFile()) {
-            pip = windowsPip.getAbsolutePath();
-        }
-        if (pyFlinkVersion != null && !pyFlinkVersion.trim().isEmpty()) {
-            commands.add(quote(pip) + " install apache-flink==" + pyFlinkVersion.trim());
-        }
-        if (requirementsFile != null && !requirementsFile.trim().isEmpty()) {
-            commands.add(quote(pip) + " install -r " + quote(requirementsFile.trim()));
+        List<List<String>> argv = buildVenvArgv(
+            pythonExecutable, venvDirectory, requirementsFile, pyFlinkVersion);
+        List<String> commands = new ArrayList<>(argv.size());
+        for (List<String> argumentList : argv) {
+            StringBuilder command = new StringBuilder();
+            for (String argument : argumentList) {
+                if (command.length() > 0) {
+                    command.append(' ');
+                }
+                command.append(quote(argument));
+            }
+            commands.add(command.toString());
         }
         return commands;
+    }
+
+    /**
+     * Build the argument vectors behind {@link #buildVenvCommands}. Execution uses these lists
+     * directly so that configured paths and versions never reach a shell parser.
+     */
+    public static List<List<String>> buildVenvArgv(
+                                                    String pythonExecutable,
+                                                    String venvDirectory,
+                                                    String requirementsFile,
+                                                    String pyFlinkVersion) {
+        List<List<String>> commands = new ArrayList<>();
+        commands.add(List.of(pythonExecutable, "-m", "venv", venvDirectory));
+        String venvPython = venvPythonExecutable(venvDirectory);
+        if (pyFlinkVersion != null && !pyFlinkVersion.trim().isEmpty()) {
+            commands.add(List.of(venvPython, "-m", "pip", "install",
+                "apache-flink==" + pyFlinkVersion.trim()));
+        }
+        if (requirementsFile != null && !requirementsFile.trim().isEmpty()) {
+            commands.add(List.of(venvPython, "-m", "pip", "install", "-r", requirementsFile.trim()));
+        }
+        return commands;
+    }
+
+    /** Resolve the interpreter created inside a virtual environment, before the directory exists. */
+    public static String venvPythonExecutable(String venvDirectory) {
+        return SystemUtils.IS_OS_WINDOWS
+            ? Paths.get(venvDirectory, "Scripts", "python.exe").toString()
+            : Paths.get(venvDirectory, "bin", "python").toString();
     }
 
     /** Validate that a configured Python home points to an existing directory. */
