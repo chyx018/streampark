@@ -147,6 +147,18 @@ const jobTypeOptions = computed(() => {
     return options
 })
 const isK8sApp = computed(() => formModel.value.deployMode === DeployMode.KUBERNETES_APPLICATION)
+
+// PyFlink needs the script and the managed archive next to the job, which only
+// standalone and yarn-application clusters provide.
+const PYFLINK_DEPLOY_MODES: DeployMode[] = [DeployMode.STANDALONE, DeployMode.YARN_APPLICATION]
+
+const deployModeOptions = computed(() =>
+    deployModes.map((mode) => ({
+        label: mode.label,
+        value: mode.value,
+        disabled: isPyflinkJob.value && !PYFLINK_DEPLOY_MODES.includes(mode.value),
+    })),
+)
 const showUploadJar = computed(
     () => !isSqlJob.value && app.resourceFrom === ResourceFromEnum.UPLOAD,
 )
@@ -419,10 +431,7 @@ onMounted(async () => {
                     />
                 </n-form-item-gi>
                 <n-form-item-gi :span="12" :label="t('flink.app.deployMode')">
-                    <n-select
-                        v-model:value="formModel.deployMode"
-                        :options="deployModes.map((d) => ({ label: d.label, value: d.value }))"
-                    />
+                    <n-select v-model:value="formModel.deployMode" :options="deployModeOptions" />
                 </n-form-item-gi>
                 <n-form-item-gi :span="12" :label="t('flink.app.flinkVersion')" path="versionId">
                     <n-select
