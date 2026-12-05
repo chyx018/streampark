@@ -123,6 +123,11 @@ public final class WebUtils {
         return getAppDir(TEMP);
     }
 
+    public static File resolveTempFile(String fileName) throws IOException {
+        return org.apache.streampark.common.util.FileUtils.resolveChildFile(
+            getAppTempDir(), org.apache.commons.io.FilenameUtils.getName(fileName));
+    }
+
     public static File getAppLibDir() {
         return getAppDir(LIB);
     }
