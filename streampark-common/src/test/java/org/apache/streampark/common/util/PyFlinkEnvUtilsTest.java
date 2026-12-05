@@ -74,6 +74,6 @@ class PyFlinkEnvUtilsTest {
     void shouldExposeSubmittedExecutableInsideTheArchive() {
         String executable = PyFlinkEnvUtils.submittedPythonExecutable();
         assertTrue(executable.startsWith("venv.zip/venv/"));
-        assertTrue(executable.endsWith("/python") || executable.endsWith("/python.exe"));
+        assertTrue(executable.endsWith("/python3") || executable.endsWith("/python.exe"));
     }
 }

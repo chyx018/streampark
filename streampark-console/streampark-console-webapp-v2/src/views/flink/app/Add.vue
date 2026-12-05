@@ -126,7 +126,7 @@ const isSqlJob = computed(() => formModel.value.jobType === JobTypeEnum.SQL)
 const isK8sApp = computed(() => formModel.value.deployMode === DeployMode.KUBERNETES_APPLICATION)
 const showSqlConfig = computed(() => isSqlJob.value && !isK8sDeployMode(formModel.value.deployMode))
 
-const PYFLINK_EXECUTABLE = 'venv.zip/venv/bin/python'
+const PYFLINK_EXECUTABLE = 'venv.zip/venv/bin/python3'
 
 // PyFlink needs the script and the managed archive next to the job, which only
 // standalone and yarn-application clusters provide.

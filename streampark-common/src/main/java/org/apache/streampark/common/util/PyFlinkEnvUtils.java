@@ -102,12 +102,12 @@ public final class PyFlinkEnvUtils {
     /**
      * Path of the interpreter inside {@code python.archives} as Flink extracts it for a submitted
      * job: the archive is unpacked under a directory named after the archive file, so a
-     * {@code python/venv.zip} archive exposes {@code venv.zip/venv/bin/python}.
+     * {@code python/venv.zip} archive exposes {@code venv.zip/venv/bin/python3}.
      */
     public static String submittedPythonExecutable() {
         return SystemUtils.IS_OS_WINDOWS
             ? "venv.zip/venv/Scripts/python.exe"
-            : "venv.zip/venv/bin/python";
+            : "venv.zip/venv/bin/python3";
     }
 
     /** Validate that a configured Python home points to an existing directory. */
