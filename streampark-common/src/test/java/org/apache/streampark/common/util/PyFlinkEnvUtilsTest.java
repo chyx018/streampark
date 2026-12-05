@@ -23,6 +23,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PyFlinkEnvUtilsTest {
 
@@ -67,5 +68,12 @@ class PyFlinkEnvUtilsTest {
     void shouldBuildOnlyVenvCommandWhenNoExtras() {
         List<String> commands = PyFlinkEnvUtils.buildVenvCommands("python3", "/tmp/venv", "", "");
         assertEquals(1, commands.size());
+    }
+
+    @Test
+    void shouldExposeSubmittedExecutableInsideTheArchive() {
+        String executable = PyFlinkEnvUtils.submittedPythonExecutable();
+        assertTrue(executable.startsWith("venv.zip/venv/"));
+        assertTrue(executable.endsWith("/python") || executable.endsWith("/python.exe"));
     }
 }

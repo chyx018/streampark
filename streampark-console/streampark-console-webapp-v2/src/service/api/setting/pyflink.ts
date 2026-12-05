@@ -28,6 +28,11 @@ export interface PyFlinkCheckResult {
     pythonHomeValid: boolean
     pythonExecutable: string
     venvDirectory: string
+    submittedPythonExecutable: string
+    localArchive: string
+    localArchivePresent: boolean
+    remoteArchive: string
+    remoteArchivePresent: boolean
     commands: string[]
 }
 

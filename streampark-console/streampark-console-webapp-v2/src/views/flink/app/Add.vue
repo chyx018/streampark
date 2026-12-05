@@ -126,6 +126,22 @@ const isSqlJob = computed(() => formModel.value.jobType === JobTypeEnum.SQL)
 const isK8sApp = computed(() => formModel.value.deployMode === DeployMode.KUBERNETES_APPLICATION)
 const showSqlConfig = computed(() => isSqlJob.value && !isK8sDeployMode(formModel.value.deployMode))
 
+const PYFLINK_EXECUTABLE = 'venv.zip/venv/bin/python'
+
+// Point new PyFlink jobs at the managed venv archive so users do not have to know
+// Flink's extraction layout; anything already typed by the user is left untouched.
+watch(
+    () => formModel.value.jobType,
+    (jobType) => {
+        if (jobType !== JobTypeEnum.PYFLINK) return
+        if (formModel.value.dynamicProperties?.trim()) return
+        formModel.value.dynamicProperties = [
+            `-Dpython.executable=${PYFLINK_EXECUTABLE}`,
+            `-Dpython.client.executable=${PYFLINK_EXECUTABLE}`,
+        ].join('\n')
+    },
+)
+
 async function loadEnvs() {
     const result = await fetchFlinkEnvPage({ pageNum: 1, pageSize: 999 })
     if (!result.isSuccess) return

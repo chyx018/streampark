@@ -175,6 +175,17 @@ onUnmounted(() => pause())
             :title="result.pythonHomeValid ? t('pyflink.valid') : t('pyflink.invalid')"
         >
             <p>{{ t('pyflink.pythonExecutable') }}: {{ result.pythonExecutable }}</p>
+            <p>{{ t('pyflink.executableHint') }}: {{ result.submittedPythonExecutable }}</p>
+            <p>
+                {{ t('pyflink.localArchive') }}: {{ result.localArchive }} ({{
+                    result.localArchivePresent ? t('pyflink.ready') : t('pyflink.missing')
+                }})
+            </p>
+            <p>
+                {{ t('pyflink.remoteArchive') }}: {{ result.remoteArchive }} ({{
+                    result.remoteArchivePresent ? t('pyflink.ready') : t('pyflink.missing')
+                }})
+            </p>
             <n-code :code="result.commands.join('\n')" language="bash" word-wrap />
         </n-alert>
 

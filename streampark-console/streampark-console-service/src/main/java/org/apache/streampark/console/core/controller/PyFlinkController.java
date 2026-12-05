@@ -17,6 +17,8 @@
 
 package org.apache.streampark.console.core.controller;
 
+import org.apache.streampark.common.configuration.Workspace;
+import org.apache.streampark.common.fs.FsOperator;
 import org.apache.streampark.common.util.PyFlinkEnvUtils;
 import org.apache.streampark.console.base.domain.RestResponseBody;
 import org.apache.streampark.console.core.request.flink.PyFlinkBuildRequest;
@@ -32,6 +34,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -56,6 +61,11 @@ public class PyFlinkController {
         result.put("pythonHomeValid", PyFlinkEnvUtils.isValidPythonHome(request.getPythonHome()));
         result.put("pythonExecutable", pythonExecutable);
         result.put("venvDirectory", venvDirectory);
+        result.put("submittedPythonExecutable", PyFlinkEnvUtils.submittedPythonExecutable());
+        result.put("localArchive", Workspace.LOCAL.pythonVenv);
+        result.put("localArchivePresent", FsOperator.lfs().exists(Workspace.LOCAL.pythonVenv));
+        result.put("remoteArchive", Workspace.REMOTE.pythonVenv);
+        result.put("remoteArchivePresent", remoteArchivePresent());
         result.put(
             "commands",
             PyFlinkEnvUtils.buildVenvCommands(
@@ -64,6 +74,19 @@ public class PyFlinkController {
                 request.getRequirementsFile(),
                 request.getPyflinkVersion()));
         return RestResponseBody.success(result);
+    }
+
+    /** Whether the archive YARN submissions read from is already published. */
+    private boolean remoteArchivePresent() {
+        String remote = Workspace.REMOTE.pythonVenv;
+        try {
+            if (remote.startsWith("file:")) {
+                return Files.exists(Paths.get(URI.create(remote)));
+            }
+            return FsOperator.hdfs().exists(remote);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Queue the managed PyFlink virtual environment build and return its initial status. */

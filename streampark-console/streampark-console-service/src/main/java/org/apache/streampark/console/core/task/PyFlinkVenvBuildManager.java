@@ -207,7 +207,7 @@ public class PyFlinkVenvBuildManager {
         private final long startedAt = System.currentTimeMillis();
 
         /** Value to assign to python.executable for jobs using the produced archive. */
-        private final String pythonExecutableHint = PyFlinkEnvUtils.venvPythonExecutable("venv");
+        private final String pythonExecutableHint = PyFlinkEnvUtils.submittedPythonExecutable();
 
         private final List<String> logs = Collections.synchronizedList(new ArrayList<>());
 

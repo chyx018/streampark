@@ -124,7 +124,7 @@ public final class PyFlinkEnvBuilder {
         emit(onOutput, "PyFlink environment archive: " + archive);
         logs.add("PyFlink environment archive: " + archive);
         logs.add("Set python.executable and python.client.executable to "
-            + PyFlinkEnvUtils.venvPythonExecutable("venv") + " for submitted jobs.");
+            + PyFlinkEnvUtils.submittedPythonExecutable() + " for submitted jobs.");
         return new BuildResult(true, archive, logs);
     }
 
