@@ -29,7 +29,7 @@ export default {
     taskColumn: 'Task',
     jobType: 'Job Type',
     pythonScript: 'Python Script',
-    pythonVenv: 'venv Archive',
+    pythonExecutable: 'python.executable',
     appType: 'Application Type',
     deployMode: 'Deploy Mode',
     historyVersion: 'History Version',

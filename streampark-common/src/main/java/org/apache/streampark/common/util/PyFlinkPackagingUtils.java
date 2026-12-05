@@ -21,8 +21,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -74,25 +72,6 @@ public final class PyFlinkPackagingUtils {
         } catch (UnsupportedOperationException | IOException e) {
             Files.move(temporary, archive, StandardCopyOption.REPLACE_EXISTING);
         }
-    }
-
-    /** Build the Flink configuration entries required to submit a packaged PyFlink job. */
-    public static Map<String, String> buildSubmissionConfig(
-                                                             String archiveUri,
-                                                             String entryScript,
-                                                             String pythonExecutable) {
-        Map<String, String> config = new LinkedHashMap<>();
-        if (archiveUri != null && !archiveUri.trim().isEmpty()) {
-            config.put("python.files", archiveUri.trim());
-        }
-        if (entryScript != null && !entryScript.trim().isEmpty()) {
-            config.put("python.entrypoint", entryScript.trim());
-        }
-        if (pythonExecutable != null && !pythonExecutable.trim().isEmpty()) {
-            config.put("python.executable", pythonExecutable.trim());
-            config.put("python.client.executable", pythonExecutable.trim());
-        }
-        return config;
     }
 
     private static void addEntry(ZipOutputStream zip, Path root, Path file) {

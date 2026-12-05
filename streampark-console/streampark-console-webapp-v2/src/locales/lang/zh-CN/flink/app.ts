@@ -29,7 +29,7 @@ export default {
     taskColumn: 'Task',
     jobType: '作业类型',
     pythonScript: 'Python 脚本',
-    pythonVenv: 'venv 归档',
+    pythonExecutable: 'python.executable',
     deployMode: '部署模式',
     historyVersion: '历史版本',
     resource: '资源',

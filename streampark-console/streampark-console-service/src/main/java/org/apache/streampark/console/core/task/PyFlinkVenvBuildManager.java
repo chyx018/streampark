@@ -29,7 +29,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PreDestroy;
+import java.io.BufferedWriter;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -63,6 +65,8 @@ public class PyFlinkVenvBuildManager {
 
     private final AtomicReference<BuildStatus> latest = new AtomicReference<>();
 
+    private volatile PyFlinkEnvBuilder.BuildHandle activeHandle;
+
     /**
      * Queue a build of {@code Workspace.LOCAL.pythonVenv}. Concurrent builds are rejected because
      * every build publishes the same archive that running submissions read from.
@@ -72,9 +76,22 @@ public class PyFlinkVenvBuildManager {
         AssertUtils.state(previous == null || !previous.isRunning(),
             "A PyFlink venv build is already running, wait until it finishes");
         BuildStatus status = new BuildStatus(sequence.incrementAndGet());
+        status.attachLogFile(logFileFor(status.getId()));
         latest.set(status);
         executor.execute(() -> doBuild(status, request));
         return status;
+    }
+
+    /** Cancel the running build, if any. Returns whether a build was actually running. */
+    public synchronized boolean cancel() {
+        BuildStatus running = latest.get();
+        PyFlinkEnvBuilder.BuildHandle handle = activeHandle;
+        if (running == null || !running.isRunning() || handle == null || handle.isCancelled()) {
+            return false;
+        }
+        running.append("Cancellation requested");
+        handle.cancel();
+        return true;
     }
 
     /** The running build, the most recent finished one, or null when nothing was built yet. */
@@ -83,6 +100,8 @@ public class PyFlinkVenvBuildManager {
     }
 
     private void doBuild(BuildStatus status, PyFlinkBuildRequest request) {
+        PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
+        activeHandle = handle;
         try {
             PyFlinkEnvBuilder.BuildResult result = PyFlinkEnvBuilder.build(
                 request.getPythonHome(),
@@ -90,7 +109,13 @@ public class PyFlinkVenvBuildManager {
                 request.getPyflinkVersion(),
                 resolveBuildRoot(request.getBuildDirectory()),
                 Paths.get(Workspace.LOCAL.pythonVenv),
-                status::append);
+                status::append,
+                handle);
+            if (handle.isCancelled()) {
+                status.append("Build cancelled");
+                status.cancelled();
+                return;
+            }
             if (!result.isSuccess() || result.getArchive() == null) {
                 status.complete(false);
                 return;
@@ -103,6 +128,9 @@ public class PyFlinkVenvBuildManager {
             log.warn("PyFlink venv build {} failed", status.getId(), t);
             status.append("Build failed: " + t);
             status.complete(false);
+        } finally {
+            activeHandle = null;
+            status.closeLogFile();
         }
     }
 
@@ -143,6 +171,18 @@ public class PyFlinkVenvBuildManager {
             : Paths.get(trimmed);
     }
 
+    /** Build logs outlive the console process, so the full output is also written to a file. */
+    private static String logFileFor(long id) {
+        try {
+            Path directory = Paths.get(Workspace.LOG_LOCAL_PATH, "pyflink");
+            Files.createDirectories(directory);
+            return directory.resolve("build-" + id + ".log").toString();
+        } catch (Exception e) {
+            log.debug("Could not prepare the PyFlink build log directory", e);
+            return null;
+        }
+    }
+
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();
@@ -154,7 +194,7 @@ public class PyFlinkVenvBuildManager {
 
         /** Build state as seen by the console. */
         public enum State {
-            RUNNING, SUCCESS, FAILED
+            RUNNING, SUCCESS, FAILED, CANCELLED
         }
 
         /** Publication state of the archive in the remote workspace. */
@@ -181,9 +221,13 @@ public class PyFlinkVenvBuildManager {
 
         private volatile String publishError;
 
+        private volatile String logFile;
+
         private volatile long finishedAt;
 
         private volatile boolean truncated;
+
+        private BufferedWriter logWriter;
 
         private BuildStatus(long id) {
             this.id = id;
@@ -193,11 +237,48 @@ public class PyFlinkVenvBuildManager {
             return state == State.RUNNING;
         }
 
+        void attachLogFile(String path) {
+            logFile = path;
+            if (path == null) {
+                return;
+            }
+            try {
+                logWriter = Files.newBufferedWriter(Paths.get(path), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                log.debug("Could not open the PyFlink build log file {}", path, e);
+                logWriter = null;
+            }
+        }
+
+        void closeLogFile() {
+            BufferedWriter writer = logWriter;
+            logWriter = null;
+            if (writer != null) {
+                try {
+                    writer.close();
+                } catch (Exception e) {
+                    log.debug("Could not close the PyFlink build log file", e);
+                }
+            }
+        }
+
         void append(String line) {
-            logs.add(line);
-            if (logs.size() > MAX_LOG_LINES) {
-                logs.remove(0);
-                truncated = true;
+            synchronized (logs) {
+                logs.add(line);
+                if (logs.size() > MAX_LOG_LINES) {
+                    logs.remove(0);
+                    truncated = true;
+                }
+                BufferedWriter writer = logWriter;
+                if (writer != null) {
+                    try {
+                        writer.write(line);
+                        writer.newLine();
+                        writer.flush();
+                    } catch (Exception e) {
+                        logWriter = null;
+                    }
+                }
             }
         }
 
@@ -228,6 +309,11 @@ public class PyFlinkVenvBuildManager {
 
         void complete(boolean success) {
             state = success ? State.SUCCESS : State.FAILED;
+            finishedAt = System.currentTimeMillis();
+        }
+
+        void cancelled() {
+            state = State.CANCELLED;
             finishedAt = System.currentTimeMillis();
         }
     }

@@ -181,6 +181,11 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
     /** Configures the managed Python environment used to launch PyFlink applications. */
     private void applyPyFlinkConfiguration(
                                            SubmitRequest request, Configuration configuration) throws Exception {
+        if (FlinkDeployMode.isKubernetesMode(request.deployMode())) {
+            throw new UnsupportedOperationException(
+                "[StreamPark] PyFlink jobs are not supported on Kubernetes yet."
+                    + " Use YARN or a deployment that shares a file system with the console.");
+        }
         String pythonVenv = Workspace.LOCAL.pythonVenv;
         AssertUtils.required(
             FsOperator.lfs().exists(pythonVenv), pythonVenv + " file does not exist");

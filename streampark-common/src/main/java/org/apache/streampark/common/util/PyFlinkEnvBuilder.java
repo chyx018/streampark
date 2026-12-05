@@ -73,6 +73,21 @@ public final class PyFlinkEnvBuilder {
                                      Path buildRoot,
                                      Path archive,
                                      Consumer<String> onOutput) throws IOException, InterruptedException {
+        return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot, archive, onOutput, null);
+    }
+
+    /**
+     * Build with a cancellation handle so a console user can abort a long install. Cancelling kills
+     * the running command and reports the build as unsuccessful.
+     */
+    public static BuildResult build(
+                                     String pythonHome,
+                                     String requirementsFile,
+                                     String pyFlinkVersion,
+                                     Path buildRoot,
+                                     Path archive,
+                                     Consumer<String> onOutput,
+                                     BuildHandle handle) throws IOException, InterruptedException {
         if (!PyFlinkEnvUtils.isValidPythonHome(pythonHome)) {
             throw new IllegalArgumentException("Invalid Python home: " + pythonHome);
         }
@@ -87,13 +102,22 @@ public final class PyFlinkEnvBuilder {
 
         List<String> logs = new ArrayList<>();
         for (List<String> command : commands) {
+            if (isCancelled(handle)) {
+                return cancelled(logs);
+            }
             emit(onOutput, "$ " + String.join(" ", command));
-            ProcessResult result = run(command, root, onOutput);
+            ProcessResult result = run(command, root, onOutput, handle);
             logs.add("$ " + String.join(" ", command));
             logs.add(result.output);
+            if (result.cancelled || isCancelled(handle)) {
+                return cancelled(logs);
+            }
             if (result.exitCode != 0) {
                 return new BuildResult(false, null, logs);
             }
+        }
+        if (isCancelled(handle)) {
+            return cancelled(logs);
         }
 
         PyFlinkPackagingUtils.createPythonArchive(root, archive);
@@ -102,6 +126,15 @@ public final class PyFlinkEnvBuilder {
         logs.add("Set python.executable and python.client.executable to "
             + PyFlinkEnvUtils.venvPythonExecutable("venv") + " for submitted jobs.");
         return new BuildResult(true, archive, logs);
+    }
+
+    private static boolean isCancelled(BuildHandle handle) {
+        return handle != null && handle.isCancelled();
+    }
+
+    private static BuildResult cancelled(List<String> logs) {
+        logs.add("Build cancelled");
+        return new BuildResult(false, null, logs);
     }
 
     /**
@@ -132,24 +165,53 @@ public final class PyFlinkEnvBuilder {
     private static ProcessResult run(
                                      List<String> command,
                                      Path workingDirectory,
-                                     Consumer<String> onOutput) throws IOException, InterruptedException {
+                                     Consumer<String> onOutput,
+                                     BuildHandle handle) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(workingDirectory.toFile());
         builder.redirectErrorStream(true);
         Process process = builder.start();
+        if (handle != null) {
+            handle.attach(process);
+        }
         StringBuilder output = new StringBuilder();
         Thread pump = new Thread(() -> drain(process, output, onOutput), "pyflink-env-builder-output");
         pump.setDaemon(true);
         pump.start();
-        boolean finished = process.waitFor(COMMAND_TIMEOUT_MINUTES, TimeUnit.MINUTES);
-        if (!finished) {
-            process.destroyForcibly();
+        long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(COMMAND_TIMEOUT_MINUTES);
+        boolean finished = false;
+        boolean cancelled = false;
+        boolean timedOut = false;
+        try {
+            while (!finished) {
+                finished = process.waitFor(500, TimeUnit.MILLISECONDS);
+                if (isCancelled(handle)) {
+                    cancelled = true;
+                    process.destroyForcibly();
+                    break;
+                }
+                if (System.nanoTime() > deadline) {
+                    timedOut = true;
+                    process.destroyForcibly();
+                    break;
+                }
+            }
+        } finally {
+            if (handle != null) {
+                handle.detach();
+            }
+        }
+        if (cancelled) {
+            pump.join(TimeUnit.SECONDS.toMillis(10));
+            return new ProcessResult(-2, output + "\nBuild cancelled", true);
+        }
+        if (timedOut) {
             pump.join(TimeUnit.SECONDS.toMillis(10));
             String message = output + "\nCommand timed out after " + COMMAND_TIMEOUT_MINUTES + " minutes";
-            return new ProcessResult(-1, message);
+            return new ProcessResult(-1, message, false);
         }
         pump.join(TimeUnit.SECONDS.toMillis(30));
-        return new ProcessResult(process.exitValue(), output.toString());
+        return new ProcessResult(process.exitValue(), output.toString(), false);
     }
 
     private static void drain(Process process, StringBuilder output, Consumer<String> onOutput) {
@@ -164,6 +226,38 @@ public final class PyFlinkEnvBuilder {
             }
         } catch (IOException e) {
             emit(onOutput, "Failed to read process output: " + e.getMessage());
+        }
+    }
+
+    /** Cooperative cancellation handle for a running build. */
+    public static final class BuildHandle {
+
+        private volatile boolean cancelled;
+
+        private volatile Process process;
+
+        /** Request cancellation and kill the command that is currently running. */
+        public void cancel() {
+            cancelled = true;
+            Process running = process;
+            if (running != null) {
+                running.destroyForcibly();
+            }
+        }
+
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        void attach(Process running) {
+            process = running;
+            if (cancelled) {
+                running.destroyForcibly();
+            }
+        }
+
+        void detach() {
+            process = null;
         }
     }
 
@@ -197,10 +291,12 @@ public final class PyFlinkEnvBuilder {
 
         private final int exitCode;
         private final String output;
+        private final boolean cancelled;
 
-        ProcessResult(int exitCode, String output) {
+        ProcessResult(int exitCode, String output, boolean cancelled) {
             this.exitCode = exitCode;
             this.output = output;
+            this.cancelled = cancelled;
         }
     }
 }

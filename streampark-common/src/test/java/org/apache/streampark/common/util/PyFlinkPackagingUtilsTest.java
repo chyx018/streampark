@@ -23,10 +23,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.zip.ZipFile;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PyFlinkPackagingUtilsTest {
@@ -49,15 +47,5 @@ class PyFlinkPackagingUtilsTest {
             assertTrue(zip.getEntry("main.py") != null);
             assertTrue(zip.getEntry("lib/util.py") != null);
         }
-    }
-
-    @Test
-    void shouldBuildSubmissionConfig() {
-        Map<String, String> config =
-            PyFlinkPackagingUtils.buildSubmissionConfig("hdfs:///apps/job.zip", "main.py", "/opt/python/bin/python3");
-        assertEquals("hdfs:///apps/job.zip", config.get("python.files"));
-        assertEquals("main.py", config.get("python.entrypoint"));
-        assertEquals("/opt/python/bin/python3", config.get("python.executable"));
-        assertEquals("/opt/python/bin/python3", config.get("python.client.executable"));
     }
 }

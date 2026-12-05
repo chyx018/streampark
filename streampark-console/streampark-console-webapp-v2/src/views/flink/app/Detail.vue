@@ -37,6 +37,15 @@ const router = useRouter()
 const app = reactive<Partial<AppListRecord>>({})
 const appNotRunning = ref(true)
 const isPyFlink = computed(() => app.jobType === JobTypeEnum.PYFLINK)
+const pythonExecutable = computed(() => {
+    if (!app.options) return ''
+    try {
+        const options = JSON.parse(app.options) as Record<string, string>
+        return options['python.executable'] ?? options['python.client.executable'] ?? ''
+    } catch {
+        return ''
+    }
+})
 const externalLinks = ref<ExternalLink[]>([])
 const requestModalVisible = ref(false)
 const requestApiName = ref('')
@@ -159,8 +168,8 @@ onUnmounted(() => pause())
             <n-descriptions-item v-if="isPyFlink" :label="t('flink.app.pythonScript')">
                 {{ app.jar || '-' }}
             </n-descriptions-item>
-            <n-descriptions-item v-if="isPyFlink" :label="t('flink.app.pythonVenv')">
-                python/venv.zip
+            <n-descriptions-item v-if="isPyFlink" :label="t('flink.app.pythonExecutable')">
+                {{ pythonExecutable || '-' }}
             </n-descriptions-item>
             <n-descriptions-item :label="t('flink.app.owner')">
                 {{ app.nickName || app.userName }}

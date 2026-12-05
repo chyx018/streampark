@@ -80,4 +80,11 @@ public class PyFlinkController {
     public RestResponseBody<PyFlinkVenvBuildManager.BuildStatus> buildStatus() {
         return RestResponseBody.success(buildManager.latestStatus());
     }
+
+    /** Cancel the running virtual environment build. */
+    @PostMapping("build/cancel")
+    @RequiresPermissions("pyflink:build")
+    public RestResponseBody<Boolean> cancelBuild() {
+        return RestResponseBody.success(buildManager.cancel());
+    }
 }

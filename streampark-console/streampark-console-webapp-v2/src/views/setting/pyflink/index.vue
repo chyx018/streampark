@@ -16,6 +16,7 @@
 -->
 <script setup lang="ts">
 import {
+    cancelPyFlinkBuild,
     fetchPyFlinkBuild,
     fetchPyFlinkBuildStatus,
     fetchPyFlinkCheck,
@@ -35,7 +36,6 @@ const form = reactive({
     venvDirectory: '.pyflink-venv',
     requirementsFile: '',
     pyflinkVersion: '',
-    venvEnabled: true,
 })
 
 const building = computed(() => buildStatus.value?.state === 'RUNNING')
@@ -48,6 +48,7 @@ const buildTitle = computed(() => {
             ? t('pyflink.publishing')
             : t('pyflink.buildRunning')
     }
+    if (status.state === 'CANCELLED') return t('pyflink.buildCancelled')
     if (status.state === 'FAILED') return t('pyflink.buildFailed')
     return status.publishState === 'FAILED'
         ? t('pyflink.builtButPublishFailed')
@@ -58,6 +59,7 @@ const buildAlertType = computed(() => {
     const status = buildStatus.value
     if (!status || status.state === 'RUNNING') return 'info'
     if (status.state === 'FAILED') return 'error'
+    if (status.state === 'CANCELLED') return 'warning'
     return status.publishState === 'FAILED' ? 'warning' : 'success'
 })
 
@@ -105,6 +107,15 @@ async function handleBuild() {
     }
 }
 
+async function handleCancel() {
+    try {
+        const response = await cancelPyFlinkBuild()
+        if (!response.isSuccess) throwApiFailure(response, t('sys.api.apiRequestFailed'))
+    } catch (error: any) {
+        showCatchError(error, t('sys.api.apiRequestFailed'))
+    }
+}
+
 onMounted(async () => {
     const response = await fetchPyFlinkBuildStatus()
     if (!response.isSuccess) return
@@ -137,9 +148,6 @@ onUnmounted(() => pause())
             <n-form-item :label="t('pyflink.version')">
                 <n-input v-model:value="form.pyflinkVersion" placeholder="1.20.1" />
             </n-form-item>
-            <n-form-item :label="t('pyflink.venvEnabled')">
-                <n-switch v-model:value="form.venvEnabled" />
-            </n-form-item>
         </n-form>
 
         <n-space>
@@ -154,6 +162,9 @@ onUnmounted(() => pause())
                 @click="handleBuild"
             >
                 {{ t('pyflink.build') }}
+            </n-button>
+            <n-button v-if="building" type="error" secondary @click="handleCancel">
+                {{ t('pyflink.cancel') }}
             </n-button>
         </n-space>
 
@@ -181,6 +192,7 @@ onUnmounted(() => pause())
                 {{ t('pyflink.publishFailed') }}: {{ buildStatus.publishError }}
             </p>
             <p>{{ t('pyflink.executableHint') }}: {{ buildStatus.pythonExecutableHint }}</p>
+            <p v-if="buildStatus.logFile">{{ t('pyflink.logFile') }}: {{ buildStatus.logFile }}</p>
             <p v-if="buildStatus.truncated">{{ t('pyflink.logsTruncated') }}</p>
             <n-code
                 :code="buildStatus.logs.join('\n')"

@@ -38,7 +38,7 @@ export interface PyFlinkBuildRequest {
     buildDirectory: string
 }
 
-export type PyFlinkBuildState = 'RUNNING' | 'SUCCESS' | 'FAILED'
+export type PyFlinkBuildState = 'RUNNING' | 'SUCCESS' | 'FAILED' | 'CANCELLED'
 
 export type PyFlinkPublishState = 'NOT_STARTED' | 'PUBLISHING' | 'PUBLISHED' | 'FAILED'
 
@@ -52,6 +52,7 @@ export interface PyFlinkBuildStatus {
     publishState: PyFlinkPublishState
     remoteArchive: string | null
     publishError: string | null
+    logFile: string | null
     truncated: boolean
     logs: string[]
 }
@@ -66,4 +67,8 @@ export function fetchPyFlinkBuild(data: PyFlinkBuildRequest) {
 
 export function fetchPyFlinkBuildStatus() {
     return request.Get<PyFlinkBuildStatus | null>('/flink/pyflink/build/status')
+}
+
+export function cancelPyFlinkBuild() {
+    return request.Post<boolean>('/flink/pyflink/build/cancel', {})
 }
