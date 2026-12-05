@@ -181,11 +181,7 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
     /** Configures the managed Python environment used to launch PyFlink applications. */
     private void applyPyFlinkConfiguration(
                                            SubmitRequest request, Configuration configuration) throws Exception {
-        if (FlinkDeployMode.isKubernetesMode(request.deployMode())) {
-            throw new UnsupportedOperationException(
-                "[StreamPark] PyFlink jobs are not supported on Kubernetes yet."
-                    + " Use YARN or a deployment that shares a file system with the console.");
-        }
+        requirePyFlinkDeployMode(request.deployMode());
         String pythonVenv = Workspace.LOCAL.pythonVenv;
         AssertUtils.required(
             FsOperator.lfs().exists(pythonVenv), pythonVenv + " file does not exist");
@@ -215,6 +211,23 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
         return configured == null || configured.toString().trim().isEmpty()
             ? Constants.PYTHON_EXECUTABLE
             : configured.toString().trim();
+    }
+
+    /**
+     * PyFlink needs both the script and the managed archive next to the job, which only application
+     * clusters receive. Session and per-job clusters run without that context, and Kubernetes
+     * packages jobs into an image that has no Python at all, so reject them before submission
+     * instead of failing inside the cluster.
+     */
+    private static void requirePyFlinkDeployMode(FlinkDeployMode deployMode) {
+        if (deployMode == FlinkDeployMode.LOCAL
+            || deployMode == FlinkDeployMode.REMOTE
+            || deployMode == FlinkDeployMode.YARN_APPLICATION) {
+            return;
+        }
+        throw new UnsupportedOperationException(
+            "[StreamPark] PyFlink jobs support local, remote and yarn-application deployments,"
+                + " but the requested deployment mode is " + deployMode + ".");
     }
 
     /** Applies job identity, arguments, deployment target, and fixed job ID. */

@@ -57,10 +57,16 @@ public class PyFlinkController {
         String venvDirectory = request.getVenvDirectory() == null || request.getVenvDirectory().trim().isEmpty()
             ? ".pyflink-venv"
             : request.getVenvDirectory().trim();
+        String requirementsFile = request.getRequirementsFile() == null
+            ? ""
+            : request.getRequirementsFile().trim();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("pythonHomeValid", PyFlinkEnvUtils.isValidPythonHome(request.getPythonHome()));
         result.put("pythonExecutable", pythonExecutable);
         result.put("venvDirectory", venvDirectory);
+        result.put("requirementsFile", requirementsFile);
+        result.put("requirementsFilePresent",
+            requirementsFile.isEmpty() || Files.isRegularFile(Paths.get(requirementsFile)));
         result.put("submittedPythonExecutable", PyFlinkEnvUtils.submittedPythonExecutable());
         result.put("localArchive", Workspace.LOCAL.pythonVenv);
         result.put("localArchivePresent", FsOperator.lfs().exists(Workspace.LOCAL.pythonVenv));

@@ -128,12 +128,29 @@ const showSqlConfig = computed(() => isSqlJob.value && !isK8sDeployMode(formMode
 
 const PYFLINK_EXECUTABLE = 'venv.zip/venv/bin/python'
 
+// PyFlink needs the script and the managed archive next to the job, which only
+// standalone and yarn-application clusters provide.
+const PYFLINK_DEPLOY_MODES: DeployMode[] = [DeployMode.STANDALONE, DeployMode.YARN_APPLICATION]
+
+const deployModeOptions = computed(() =>
+    deployModes.map((mode) => ({
+        label: mode.label,
+        value: mode.value,
+        disabled:
+            formModel.value.jobType === JobTypeEnum.PYFLINK &&
+            !PYFLINK_DEPLOY_MODES.includes(mode.value),
+    })),
+)
+
 // Point new PyFlink jobs at the managed venv archive so users do not have to know
 // Flink's extraction layout; anything already typed by the user is left untouched.
 watch(
     () => formModel.value.jobType,
     (jobType) => {
         if (jobType !== JobTypeEnum.PYFLINK) return
+        if (!PYFLINK_DEPLOY_MODES.includes(formModel.value.deployMode)) {
+            formModel.value.deployMode = DeployMode.YARN_APPLICATION
+        }
         if (formModel.value.dynamicProperties?.trim()) return
         formModel.value.dynamicProperties = [
             `-Dpython.executable=${PYFLINK_EXECUTABLE}`,
@@ -404,10 +421,7 @@ onMounted(() => loadEnvs())
                     />
                 </n-form-item-gi>
                 <n-form-item-gi :span="12" :label="t('flink.app.deployMode')">
-                    <n-select
-                        v-model:value="formModel.deployMode"
-                        :options="deployModes.map((d) => ({ label: d.label, value: d.value }))"
-                    />
+                    <n-select v-model:value="formModel.deployMode" :options="deployModeOptions" />
                 </n-form-item-gi>
                 <n-form-item-gi :span="12" :label="t('flink.app.flinkVersion')" path="versionId">
                     <n-select

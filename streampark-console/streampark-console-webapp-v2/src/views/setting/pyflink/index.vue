@@ -176,6 +176,11 @@ onUnmounted(() => pause())
         >
             <p>{{ t('pyflink.pythonExecutable') }}: {{ result.pythonExecutable }}</p>
             <p>{{ t('pyflink.executableHint') }}: {{ result.submittedPythonExecutable }}</p>
+            <p v-if="result.requirementsFile">
+                {{ t('pyflink.requirementsFile') }}: {{ result.requirementsFile }} ({{
+                    result.requirementsFilePresent ? t('pyflink.ready') : t('pyflink.missing')
+                }})
+            </p>
             <p>
                 {{ t('pyflink.localArchive') }}: {{ result.localArchive }} ({{
                     result.localArchivePresent ? t('pyflink.ready') : t('pyflink.missing')
