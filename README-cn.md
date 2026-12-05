@@ -87,6 +87,8 @@ https://github.com/user-attachments/assets/dd7d5a89-bc28-4ccc-9ad5-258925fc4f34
 
 [官方文档](https://streampark.apache.org/docs/get-started)
 
+- 本分支文档：[逻辑部署说明](docs/deployment-cn.md) · [功能使用说明](docs/usage-cn.md) · [PyFlink 环境管理](docs/pyflink.md)
+
 ## 💋 用户案例
 
 各类公司与组织在科研、生产及商业产品中使用 Apache StreamPark。你也在使用本项目吗？[欢迎登记你的公司](https://github.com/apache/streampark/issues/163)！
