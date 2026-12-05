@@ -19,6 +19,8 @@
 Apache StreamPark
 ==========
 
+**English** | [简体中文](README-cn.md)
+
 <img src="https://streampark.apache.org/image/logo_name.png" alt="StreamPark logo" height="90px" align="right" />
 
 **StreamPark**: a streaming application development framework and cloud-native real-time computing platform.
