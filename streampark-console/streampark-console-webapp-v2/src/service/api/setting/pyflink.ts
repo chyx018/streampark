@@ -40,6 +40,8 @@ export interface PyFlinkBuildRequest {
 
 export type PyFlinkBuildState = 'RUNNING' | 'SUCCESS' | 'FAILED'
 
+export type PyFlinkPublishState = 'NOT_STARTED' | 'PUBLISHING' | 'PUBLISHED' | 'FAILED'
+
 export interface PyFlinkBuildStatus {
     id: number
     state: PyFlinkBuildState
@@ -47,6 +49,9 @@ export interface PyFlinkBuildStatus {
     finishedAt: number
     archive: string | null
     pythonExecutableHint: string
+    publishState: PyFlinkPublishState
+    remoteArchive: string | null
+    publishError: string | null
     truncated: boolean
     logs: string[]
 }

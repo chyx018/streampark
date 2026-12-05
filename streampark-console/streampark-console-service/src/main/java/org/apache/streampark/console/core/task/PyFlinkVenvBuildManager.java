@@ -18,6 +18,7 @@
 package org.apache.streampark.console.core.task;
 
 import org.apache.streampark.common.configuration.Workspace;
+import org.apache.streampark.common.fs.FsOperator;
 import org.apache.streampark.common.util.AssertUtils;
 import org.apache.streampark.common.util.PyFlinkEnvBuilder;
 import org.apache.streampark.common.util.PyFlinkEnvUtils;
@@ -28,8 +29,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PreDestroy;
+import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -87,12 +91,48 @@ public class PyFlinkVenvBuildManager {
                 resolveBuildRoot(request.getBuildDirectory()),
                 Paths.get(Workspace.LOCAL.pythonVenv),
                 status::append);
-            status.finish(result.isSuccess(),
-                result.getArchive() == null ? null : result.getArchive().toString());
-        } catch (Exception e) {
-            log.warn("PyFlink venv build {} failed", status.getId(), e);
-            status.append("Build failed: " + e);
-            status.finish(false, null);
+            if (!result.isSuccess() || result.getArchive() == null) {
+                status.complete(false);
+                return;
+            }
+            status.archive(result.getArchive().toString());
+            publish(status, result.getArchive());
+            status.complete(true);
+        } catch (Throwable t) {
+            // Never leave a status RUNNING: the console would poll a dead build forever.
+            log.warn("PyFlink venv build {} failed", status.getId(), t);
+            status.append("Build failed: " + t);
+            status.complete(false);
+        }
+    }
+
+    /**
+     * Ship the archive to the remote workspace that YARN submissions read from. A failure is
+     * reported on the status instead of failing the build, because the local archive still serves
+     * deployments that share the console file system.
+     */
+    private void publish(BuildStatus status, Path localArchive) {
+        String remote = Workspace.REMOTE.pythonVenv;
+        status.beginPublish();
+        status.append("Publishing archive to " + remote);
+        try {
+            if (remote.startsWith("file:")) {
+                // A file:// remote workspace is a local directory; Hadoop would mis-prefix the
+                // already qualified URI with the default file system.
+                Path target = Paths.get(URI.create(remote));
+                Files.createDirectories(target.getParent());
+                Files.copy(localArchive, target, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                FsOperator.hdfs().mkdirsIfNotExists(Workspace.REMOTE.python);
+                FsOperator.hdfs().upload(localArchive.toString(), remote, false, true);
+            }
+            status.published(remote);
+            status.append("Archive published: " + remote);
+        } catch (Throwable t) {
+            log.warn("Failed to publish PyFlink venv archive to {}", remote, t);
+            status.publishFailed(String.valueOf(t.getMessage()));
+            status.append("Publishing failed: " + t.getMessage()
+                + " (deployments that read the remote workspace need the archive there)");
         }
     }
 
@@ -117,6 +157,11 @@ public class PyFlinkVenvBuildManager {
             RUNNING, SUCCESS, FAILED
         }
 
+        /** Publication state of the archive in the remote workspace. */
+        public enum PublishState {
+            NOT_STARTED, PUBLISHING, PUBLISHED, FAILED
+        }
+
         private final long id;
 
         private final long startedAt = System.currentTimeMillis();
@@ -129,6 +174,12 @@ public class PyFlinkVenvBuildManager {
         private volatile State state = State.RUNNING;
 
         private volatile String archive;
+
+        private volatile PublishState publishState = PublishState.NOT_STARTED;
+
+        private volatile String remoteArchive;
+
+        private volatile String publishError;
 
         private volatile long finishedAt;
 
@@ -157,8 +208,25 @@ public class PyFlinkVenvBuildManager {
             }
         }
 
-        private void finish(boolean success, String publishedArchive) {
-            archive = publishedArchive;
+        void archive(String localArchive) {
+            archive = localArchive;
+        }
+
+        void beginPublish() {
+            publishState = PublishState.PUBLISHING;
+        }
+
+        void published(String remotePath) {
+            remoteArchive = remotePath;
+            publishState = PublishState.PUBLISHED;
+        }
+
+        void publishFailed(String reason) {
+            publishError = reason;
+            publishState = PublishState.FAILED;
+        }
+
+        void complete(boolean success) {
             state = success ? State.SUCCESS : State.FAILED;
             finishedAt = System.currentTimeMillis();
         }

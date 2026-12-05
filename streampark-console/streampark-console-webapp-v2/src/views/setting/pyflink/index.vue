@@ -41,14 +41,24 @@ const form = reactive({
 const building = computed(() => buildStatus.value?.state === 'RUNNING')
 
 const buildTitle = computed(() => {
-    switch (buildStatus.value?.state) {
-        case 'RUNNING':
-            return t('pyflink.buildRunning')
-        case 'FAILED':
-            return t('pyflink.buildFailed')
-        default:
-            return t('pyflink.buildSuccess')
+    const status = buildStatus.value
+    if (!status) return ''
+    if (status.state === 'RUNNING') {
+        return status.publishState === 'PUBLISHING'
+            ? t('pyflink.publishing')
+            : t('pyflink.buildRunning')
     }
+    if (status.state === 'FAILED') return t('pyflink.buildFailed')
+    return status.publishState === 'FAILED'
+        ? t('pyflink.builtButPublishFailed')
+        : t('pyflink.buildSuccess')
+})
+
+const buildAlertType = computed(() => {
+    const status = buildStatus.value
+    if (!status || status.state === 'RUNNING') return 'info'
+    if (status.state === 'FAILED') return 'error'
+    return status.publishState === 'FAILED' ? 'warning' : 'success'
 })
 
 async function refreshBuildStatus() {
@@ -159,17 +169,17 @@ onUnmounted(() => pause())
 
         <n-alert
             v-if="buildStatus"
-            :type="
-                buildStatus.state === 'SUCCESS'
-                    ? 'success'
-                    : buildStatus.state === 'FAILED'
-                      ? 'error'
-                      : 'info'
-            "
+            :type="buildAlertType"
             style="margin-top: 16px"
             :title="buildTitle"
         >
             <p v-if="buildStatus.archive">{{ t('pyflink.archive') }}: {{ buildStatus.archive }}</p>
+            <p v-if="buildStatus.remoteArchive">
+                {{ t('pyflink.remoteArchive') }}: {{ buildStatus.remoteArchive }}
+            </p>
+            <p v-else-if="buildStatus.publishState === 'FAILED'">
+                {{ t('pyflink.publishFailed') }}: {{ buildStatus.publishError }}
+            </p>
             <p>{{ t('pyflink.executableHint') }}: {{ buildStatus.pythonExecutableHint }}</p>
             <p v-if="buildStatus.truncated">{{ t('pyflink.logsTruncated') }}</p>
             <n-code

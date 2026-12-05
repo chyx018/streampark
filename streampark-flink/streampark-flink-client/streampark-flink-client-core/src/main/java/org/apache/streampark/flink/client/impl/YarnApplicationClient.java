@@ -100,7 +100,11 @@ public final class YarnApplicationClient extends AbstractYarnClient {
             File userJar = resolved.getUserJarFile();
             AssertUtils.required(userJar != null, "PyFlink job archive is missing");
             String pyVenv = WORKSPACE.pythonVenv;
-            AssertUtils.required(FsOperator.hdfs().exists(pyVenv), pyVenv + " File does not exist");
+            AssertUtils.required(
+                FsOperator.hdfs().exists(pyVenv),
+                pyVenv
+                    + " file does not exist. Build the PyFlink environment under Settings > PyFlink Environment"
+                    + " and make sure it is published to the remote workspace.");
 
             String localLib = Workspace.LOCAL.workspace + "/" + submitRequest.id() + "/lib";
             if (FileUtils.exists(localLib) && FileUtils.directoryNotBlank(localLib)) {
