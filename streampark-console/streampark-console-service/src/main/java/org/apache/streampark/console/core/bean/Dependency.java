@@ -71,12 +71,8 @@ public class Dependency {
         File localUploads = new File(Workspace.LOCAL.uploads);
         Set<String> otherJars = new HashSet<>(other.jar);
         for (String jarName : jar) {
-            try {
-                if (!otherJars.contains(jarName)
-                    || !FileUtils.equals(new File(localJar, jarName), new File(localUploads, jarName))) {
-                    return false;
-                }
-            } catch (IOException e) {
+            if (!otherJars.contains(jarName)
+                || !FileUtils.equals(new File(localJar, jarName), new File(localUploads, jarName))) {
                 return false;
             }
         }

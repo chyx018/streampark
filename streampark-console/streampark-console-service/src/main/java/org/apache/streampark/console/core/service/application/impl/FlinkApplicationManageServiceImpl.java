@@ -338,14 +338,10 @@ public class FlinkApplicationManageServiceImpl extends ServiceImpl<FlinkApplicat
             if (!new File(jarPath).exists()) {
                 Resource resource = resourceService.findByResourceName(appParam.getTeamId(), appParam.getJar());
                 if (resource != null && StringUtils.isNotBlank(resource.getFilePath())) {
-                    try {
-                        jarFile = FileUtils.toCanonicalFile(resource.getFilePath());
-                    } catch (IOException e) {
-                        throw new ApiAlertException("Invalid resource path: " + resource.getFilePath(), e);
-                    }
+                    jarPath = resource.getFilePath();
                 }
             }
-            appParam.setJarCheckSum(org.apache.commons.io.FileUtils.checksumCRC32(jarFile));
+            appParam.setJarCheckSum(org.apache.commons.io.FileUtils.checksumCRC32(new File(jarPath)));
         }
 
         boolean saveSuccess = save(appParam);
