@@ -15,16 +15,20 @@
  * limitations under the License.
 -->
 <script setup lang="ts">
-import { fetchPyFlinkBuild, fetchPyFlinkCheck } from '@/service/api/setting/pyflink'
-import type { PyFlinkBuildResult, PyFlinkCheckResult } from '@/service/api/setting/pyflink'
+import {
+    fetchPyFlinkBuild,
+    fetchPyFlinkBuildStatus,
+    fetchPyFlinkCheck,
+} from '@/service/api/setting/pyflink'
+import type { PyFlinkBuildStatus, PyFlinkCheckResult } from '@/service/api/setting/pyflink'
+import { useIntervalFn } from '@vueuse/core'
 
 defineOptions({ name: 'PyFlinkSetting' })
 
 const { t } = useI18n()
 const loading = ref(false)
-const building = ref(false)
 const result = ref<PyFlinkCheckResult | null>(null)
-const buildResult = ref<PyFlinkBuildResult | null>(null)
+const buildStatus = ref<PyFlinkBuildStatus | null>(null)
 
 const form = reactive({
     pythonHome: '',
@@ -33,6 +37,28 @@ const form = reactive({
     pyflinkVersion: '',
     venvEnabled: true,
 })
+
+const building = computed(() => buildStatus.value?.state === 'RUNNING')
+
+const buildTitle = computed(() => {
+    switch (buildStatus.value?.state) {
+        case 'RUNNING':
+            return t('pyflink.buildRunning')
+        case 'FAILED':
+            return t('pyflink.buildFailed')
+        default:
+            return t('pyflink.buildSuccess')
+    }
+})
+
+async function refreshBuildStatus() {
+    const response = await fetchPyFlinkBuildStatus()
+    if (!response.isSuccess) return
+    buildStatus.value = response.data ?? null
+    if (buildStatus.value?.state !== 'RUNNING') pause()
+}
+
+const { pause, resume } = useIntervalFn(refreshBuildStatus, 3000, { immediate: false })
 
 async function handleCheck() {
     loading.value = true
@@ -54,7 +80,6 @@ async function handleCheck() {
 }
 
 async function handleBuild() {
-    building.value = true
     try {
         const response = await fetchPyFlinkBuild({
             pythonHome: form.pythonHome,
@@ -63,14 +88,21 @@ async function handleBuild() {
             buildDirectory: '',
         })
         if (!response.isSuccess) throwApiFailure(response, t('sys.api.apiRequestFailed'))
-        buildResult.value = response.data ?? null
+        buildStatus.value = response.data ?? null
+        resume()
     } catch (error: any) {
         showCatchError(error, t('sys.api.apiRequestFailed'))
-        buildResult.value = null
-    } finally {
-        building.value = false
     }
 }
+
+onMounted(async () => {
+    const response = await fetchPyFlinkBuildStatus()
+    if (!response.isSuccess) return
+    buildStatus.value = response.data ?? null
+    if (building.value) resume()
+})
+
+onUnmounted(() => pause())
 </script>
 
 <template>
@@ -87,7 +119,10 @@ async function handleBuild() {
                 <n-input v-model:value="form.venvDirectory" placeholder=".pyflink-venv" />
             </n-form-item>
             <n-form-item :label="t('pyflink.requirementsFile')">
-                <n-input v-model:value="form.requirementsFile" placeholder="/path/to/requirements.txt" />
+                <n-input
+                    v-model:value="form.requirementsFile"
+                    placeholder="/path/to/requirements.txt"
+                />
             </n-form-item>
             <n-form-item :label="t('pyflink.version')">
                 <n-input v-model:value="form.pyflinkVersion" placeholder="1.20.1" />
@@ -101,7 +136,13 @@ async function handleBuild() {
             <n-button type="primary" :loading="loading" @click="handleCheck">
                 {{ t('pyflink.check') }}
             </n-button>
-            <n-button type="primary" secondary :loading="building" @click="handleBuild">
+            <n-button
+                type="primary"
+                secondary
+                :loading="building"
+                :disabled="building"
+                @click="handleBuild"
+            >
                 {{ t('pyflink.build') }}
             </n-button>
         </n-space>
@@ -117,13 +158,26 @@ async function handleBuild() {
         </n-alert>
 
         <n-alert
-            v-if="buildResult"
-            :type="buildResult.success ? 'success' : 'error'"
+            v-if="buildStatus"
+            :type="
+                buildStatus.state === 'SUCCESS'
+                    ? 'success'
+                    : buildStatus.state === 'FAILED'
+                      ? 'error'
+                      : 'info'
+            "
             style="margin-top: 16px"
-            :title="buildResult.success ? t('pyflink.buildSuccess') : t('pyflink.buildFailed')"
+            :title="buildTitle"
         >
-            <p v-if="buildResult.archive">{{ t('pyflink.archive') }}: {{ buildResult.archive }}</p>
-            <n-code :code="buildResult.logs.join('\n')" language="bash" word-wrap />
+            <p v-if="buildStatus.archive">{{ t('pyflink.archive') }}: {{ buildStatus.archive }}</p>
+            <p>{{ t('pyflink.executableHint') }}: {{ buildStatus.pythonExecutableHint }}</p>
+            <p v-if="buildStatus.truncated">{{ t('pyflink.logsTruncated') }}</p>
+            <n-code
+                :code="buildStatus.logs.join('\n')"
+                language="bash"
+                word-wrap
+                style="max-height: 320px; overflow: auto"
+            />
         </n-alert>
     </n-card>
 </template>

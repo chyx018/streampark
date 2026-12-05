@@ -17,20 +17,21 @@
 
 package org.apache.streampark.console.core.controller;
 
-import org.apache.streampark.common.configuration.Workspace;
-import org.apache.streampark.common.util.PyFlinkEnvBuilder;
 import org.apache.streampark.common.util.PyFlinkEnvUtils;
 import org.apache.streampark.console.base.domain.RestResponseBody;
 import org.apache.streampark.console.core.request.flink.PyFlinkBuildRequest;
 import org.apache.streampark.console.core.request.flink.PyFlinkCheckRequest;
+import org.apache.streampark.console.core.task.PyFlinkVenvBuildManager;
 
+import org.apache.shiro.authz.annotation.RequiresPermissions;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -40,8 +41,12 @@ import java.util.Map;
 @RequestMapping("flink/pyflink")
 public class PyFlinkController {
 
+    @Autowired
+    private PyFlinkVenvBuildManager buildManager;
+
     /** Validate a Python home and preview the commands required to build a PyFlink environment. */
     @PostMapping("check")
+    @RequiresPermissions("pyflink:view")
     public RestResponseBody<Map<String, Object>> check(@RequestBody PyFlinkCheckRequest request) {
         String pythonExecutable = PyFlinkEnvUtils.resolvePythonExecutable(request.getPythonHome());
         String venvDirectory = request.getVenvDirectory() == null || request.getVenvDirectory().trim().isEmpty()
@@ -61,22 +66,18 @@ public class PyFlinkController {
         return RestResponseBody.success(result);
     }
 
-    /** Build the managed PyFlink virtual environment and package it as venv.zip. */
+    /** Queue the managed PyFlink virtual environment build and return its initial status. */
     @PostMapping("build")
-    public RestResponseBody<Map<String, Object>> build(@RequestBody PyFlinkBuildRequest request)
-        throws Exception {
-        String buildDirectory = request.getBuildDirectory() == null || request.getBuildDirectory().trim().isEmpty()
-            ? Paths.get(Workspace.LOCAL.python, "build").toString()
-            : request.getBuildDirectory().trim();
-        PyFlinkEnvBuilder.BuildResult result = PyFlinkEnvBuilder.build(
-            request.getPythonHome(),
-            request.getRequirementsFile(),
-            request.getPyflinkVersion(),
-            Paths.get(buildDirectory));
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("success", result.isSuccess());
-        response.put("archive", result.getArchive() == null ? null : result.getArchive().toString());
-        response.put("logs", result.getLogs());
-        return RestResponseBody.success(response);
+    @RequiresPermissions("pyflink:build")
+    public RestResponseBody<PyFlinkVenvBuildManager.BuildStatus> build(
+                                                                      @RequestBody PyFlinkBuildRequest request) {
+        return RestResponseBody.success(buildManager.start(request));
+    }
+
+    /** Progress of the running or most recently finished virtual environment build. */
+    @GetMapping("build/status")
+    @RequiresPermissions("pyflink:view")
+    public RestResponseBody<PyFlinkVenvBuildManager.BuildStatus> buildStatus() {
+        return RestResponseBody.success(buildManager.latestStatus());
     }
 }

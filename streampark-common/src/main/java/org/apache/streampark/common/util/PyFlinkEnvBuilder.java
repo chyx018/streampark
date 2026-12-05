@@ -28,6 +28,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** Builds a PyFlink virtual environment archive from a configured Python installation. */
 public final class PyFlinkEnvBuilder {
@@ -47,7 +49,7 @@ public final class PyFlinkEnvBuilder {
                                      String pyFlinkVersion,
                                      Path buildRoot) throws IOException, InterruptedException {
         return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot,
-            java.nio.file.Paths.get(Workspace.LOCAL.pythonVenv));
+            java.nio.file.Paths.get(Workspace.LOCAL.pythonVenv), null);
     }
 
     /** Build with an explicit archive target, primarily for tests and custom deployments. */
@@ -57,13 +59,27 @@ public final class PyFlinkEnvBuilder {
                                      String pyFlinkVersion,
                                      Path buildRoot,
                                      Path archive) throws IOException, InterruptedException {
+        return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot, archive, null);
+    }
+
+    /**
+     * Build with a live output consumer, used by the console to report progress of a long running
+     * virtual environment build.
+     */
+    public static BuildResult build(
+                                     String pythonHome,
+                                     String requirementsFile,
+                                     String pyFlinkVersion,
+                                     Path buildRoot,
+                                     Path archive,
+                                     Consumer<String> onOutput) throws IOException, InterruptedException {
         if (!PyFlinkEnvUtils.isValidPythonHome(pythonHome)) {
             throw new IllegalArgumentException("Invalid Python home: " + pythonHome);
         }
         Path root = buildRoot.toAbsolutePath();
         Files.createDirectories(root);
         Path venv = root.resolve("venv");
-        Files.createDirectories(venv);
+        cleanPreviousVenv(venv, onOutput);
 
         String pythonExecutable = PyFlinkEnvUtils.resolvePythonExecutable(pythonHome);
         List<List<String>> commands = PyFlinkEnvUtils.buildVenvArgv(
@@ -71,7 +87,8 @@ public final class PyFlinkEnvBuilder {
 
         List<String> logs = new ArrayList<>();
         for (List<String> command : commands) {
-            ProcessResult result = run(command, root);
+            emit(onOutput, "$ " + String.join(" ", command));
+            ProcessResult result = run(command, root, onOutput);
             logs.add("$ " + String.join(" ", command));
             logs.add(result.output);
             if (result.exitCode != 0) {
@@ -79,33 +96,75 @@ public final class PyFlinkEnvBuilder {
             }
         }
 
-        Files.createDirectories(archive.toAbsolutePath().getParent());
         PyFlinkPackagingUtils.createPythonArchive(root, archive);
+        emit(onOutput, "PyFlink environment archive: " + archive);
         logs.add("PyFlink environment archive: " + archive);
         logs.add("Set python.executable and python.client.executable to "
             + PyFlinkEnvUtils.venvPythonExecutable("venv") + " for submitted jobs.");
         return new BuildResult(true, archive, logs);
     }
 
-    private static ProcessResult run(List<String> command, Path workingDirectory) throws IOException, InterruptedException {
+    /**
+     * Drop the previous virtual environment so a rebuild cannot reuse packages installed for
+     * another Python or PyFlink version. Only directories carrying a {@code pyvenv.cfg} marker are
+     * removed, so a mistyped build directory never loses unrelated content.
+     */
+    private static void cleanPreviousVenv(Path venv, Consumer<String> onOutput) throws IOException {
+        if (!Files.isDirectory(venv) || !Files.isRegularFile(venv.resolve("pyvenv.cfg"))) {
+            return;
+        }
+        emit(onOutput, "Removing previous virtual environment: " + venv);
+        try (java.util.stream.Stream<Path> paths = Files.walk(venv)) {
+            List<Path> descending = paths.sorted(java.util.Comparator.reverseOrder())
+                .collect(Collectors.toList());
+            for (Path path : descending) {
+                Files.deleteIfExists(path);
+            }
+        }
+    }
+
+    private static void emit(Consumer<String> onOutput, String line) {
+        if (onOutput != null) {
+            onOutput.accept(line);
+        }
+    }
+
+    private static ProcessResult run(
+                                     List<String> command,
+                                     Path workingDirectory,
+                                     Consumer<String> onOutput) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(workingDirectory.toFile());
         builder.redirectErrorStream(true);
         Process process = builder.start();
         StringBuilder output = new StringBuilder();
+        Thread pump = new Thread(() -> drain(process, output, onOutput), "pyflink-env-builder-output");
+        pump.setDaemon(true);
+        pump.start();
+        boolean finished = process.waitFor(COMMAND_TIMEOUT_MINUTES, TimeUnit.MINUTES);
+        if (!finished) {
+            process.destroyForcibly();
+            pump.join(TimeUnit.SECONDS.toMillis(10));
+            String message = output + "\nCommand timed out after " + COMMAND_TIMEOUT_MINUTES + " minutes";
+            return new ProcessResult(-1, message);
+        }
+        pump.join(TimeUnit.SECONDS.toMillis(30));
+        return new ProcessResult(process.exitValue(), output.toString());
+    }
+
+    private static void drain(Process process, StringBuilder output, Consumer<String> onOutput) {
         try (BufferedReader reader =
                  new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                output.append(line).append('\n');
+                synchronized (output) {
+                    output.append(line).append('\n');
+                }
+                emit(onOutput, line);
             }
+        } catch (IOException e) {
+            emit(onOutput, "Failed to read process output: " + e.getMessage());
         }
-        boolean finished = process.waitFor(COMMAND_TIMEOUT_MINUTES, TimeUnit.MINUTES);
-        if (!finished) {
-            process.destroyForcibly();
-            return new ProcessResult(-1, output + "\nCommand timed out after " + COMMAND_TIMEOUT_MINUTES + " minutes");
-        }
-        return new ProcessResult(process.exitValue(), output.toString());
     }
 
     /** Result of a virtual environment build. */

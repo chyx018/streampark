@@ -18,9 +18,9 @@
 package org.apache.streampark.common.util;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -43,19 +43,37 @@ public final class PyFlinkPackagingUtils {
         if (targetArchive == null) {
             throw new IllegalArgumentException("targetArchive must not be null");
         }
-        Path parent = targetArchive.toAbsolutePath().getParent();
+        Path absoluteArchive = targetArchive.toAbsolutePath();
+        Path parent = absoluteArchive.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        Path absoluteArchive = targetArchive.toAbsolutePath();
-        try (OutputStream output = Files.newOutputStream(targetArchive);
-             ZipOutputStream zip = new ZipOutputStream(output);
+        // The submission path only checks that the archive exists, so a half-written zip must never
+        // become the published artifact.
+        Path temporary = Files.createTempFile(parent, absoluteArchive.getFileName() + ".", ".tmp");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(temporary));
              java.util.stream.Stream<Path> paths = Files.walk(sourceDirectory)) {
             paths.filter(Files::isRegularFile)
-                .filter(path -> !path.toAbsolutePath().equals(absoluteArchive))
+                .filter(path -> {
+                    Path absolute = path.toAbsolutePath();
+                    return !absolute.equals(absoluteArchive) && !absolute.equals(temporary);
+                })
                 .forEach(path -> addEntry(zip, sourceDirectory, path));
+            zip.finish();
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(temporary);
+            throw e;
         }
+        publish(temporary, absoluteArchive);
         return targetArchive;
+    }
+
+    private static void publish(Path temporary, Path archive) throws IOException {
+        try {
+            Files.move(temporary, archive, StandardCopyOption.ATOMIC_MOVE);
+        } catch (UnsupportedOperationException | IOException e) {
+            Files.move(temporary, archive, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     /** Build the Flink configuration entries required to submit a packaged PyFlink job. */

@@ -146,6 +146,8 @@ insert into `t_menu` values (140100, 140000, 'setting.system', '/setting/system'
 insert into `t_menu` values (140200, 140000, 'setting.alarm', '/setting/alarm', 'setting/alarm/View', null, null, '0', 1, 2, now(), now());
 insert into `t_menu` values (140500, 140000, 'setting.flinkGateway', '/setting/flink-gateway', 'setting/FlinkGateway/index', null, null, '0', 1, 3, now(), now());
 insert into `t_menu` values (140600, 140000, 'setting.pyflink', '/setting/pyflink', 'setting/pyflink/index', 'menu:view', null, '0', 1, 7, now(), now());
+insert into `t_menu` values (140601, 140600, 'pyflink view', null, null, 'pyflink:view', null, '1', 1, null, now(), now());
+insert into `t_menu` values (140602, 140600, 'pyflink build', null, null, 'pyflink:build', null, '1', 1, null, now(), now());
 insert into `t_menu` values (140501, 140500, 'add', null, null, 'gateway:add', null, '1', 1, null, now(), now());
 insert into `t_menu` values (140502, 140500, 'update', null, null, 'gateway:update', null, '1', 1, null, now(), now());
 insert into `t_menu` values (140503, 140500, 'delete', null, null, 'gateway:delete', null, '1', 1, null, now(), now());
@@ -322,6 +324,11 @@ insert into `t_role_menu` values (100107, 100002, 150501);
 insert into `t_role_menu` values (100108, 100002, 150502);
 insert into `t_role_menu` values (100109, 100002, 150503);
 insert into `t_role_menu` values (100110, 100002, 150504);
+insert into `t_role_menu` values (100119, 100001, 140600);
+insert into `t_role_menu` values (100120, 100001, 140601);
+insert into `t_role_menu` values (100121, 100002, 140600);
+insert into `t_role_menu` values (100122, 100002, 140601);
+insert into `t_role_menu` values (100123, 100002, 140602);
 
 -- ----------------------------
 -- Records of t_setting

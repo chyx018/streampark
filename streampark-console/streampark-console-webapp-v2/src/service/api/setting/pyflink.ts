@@ -31,9 +31,23 @@ export interface PyFlinkCheckResult {
     commands: string[]
 }
 
-export interface PyFlinkBuildResult {
-    success: boolean
+export interface PyFlinkBuildRequest {
+    pythonHome: string
+    requirementsFile: string
+    pyflinkVersion: string
+    buildDirectory: string
+}
+
+export type PyFlinkBuildState = 'RUNNING' | 'SUCCESS' | 'FAILED'
+
+export interface PyFlinkBuildStatus {
+    id: number
+    state: PyFlinkBuildState
+    startedAt: number
+    finishedAt: number
     archive: string | null
+    pythonExecutableHint: string
+    truncated: boolean
     logs: string[]
 }
 
@@ -41,11 +55,10 @@ export function fetchPyFlinkCheck(data: PyFlinkCheckRequest) {
     return request.Post<PyFlinkCheckResult>('/flink/pyflink/check', data)
 }
 
-export function fetchPyFlinkBuild(data: {
-    pythonHome: string
-    requirementsFile: string
-    pyflinkVersion: string
-    buildDirectory: string
-}) {
-    return request.Post<PyFlinkBuildResult>('/flink/pyflink/build', data)
+export function fetchPyFlinkBuild(data: PyFlinkBuildRequest) {
+    return request.Post<PyFlinkBuildStatus>('/flink/pyflink/build', data)
+}
+
+export function fetchPyFlinkBuildStatus() {
+    return request.Get<PyFlinkBuildStatus | null>('/flink/pyflink/build/status')
 }
