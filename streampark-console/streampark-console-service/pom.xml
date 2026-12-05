@@ -73,6 +73,12 @@
 
     <dependencies>
 
+        <dependency>
+            <groupId>commons-net</groupId>
+            <artifactId>commons-net</artifactId>
+            <version>${commons-net.version}</version>
+        </dependency>
+
         <!--scala-->
         <dependency>
             <groupId>org.scala-lang</groupId>
@@ -457,7 +463,7 @@
 
         <dependency>
             <groupId>org.apache.streampark</groupId>
-            <artifactId>streampark-spark-client-core_${scala.binary.version}</artifactId>
+            <artifactId>streampark-spark-client-core</artifactId>
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>

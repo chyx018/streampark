@@ -15,26 +15,20 @@
  * limitations under the License.
  */
 
-package org.apache.streampark.flink.packer.pipeline;
+package org.apache.streampark.spark.core.serializable;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
+import org.apache.hadoop.mapred.lib.MultipleTextOutputFormat;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
-public class ErrorResult implements BuildResult {
+/** Text output format with custom file naming. */
+public class TextOutputFormat extends MultipleTextOutputFormat<Object, Object> {
 
-    private boolean pass = false;
-
-    public ErrorResult() {
+    @Override
+    protected String generateFileNameForKeyValue(Object key, Object value, String name) {
+        return key + "_" + name;
     }
 
     @Override
-    public boolean pass() {
-        return pass;
-    }
-
-    @JsonProperty("pass")
-    public void setPass(boolean pass) {
-        this.pass = pass;
+    protected Object generateActualKey(Object key, Object value) {
+        return null;
     }
 }

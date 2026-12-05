@@ -15,25 +15,18 @@
  * limitations under the License.
  */
 
-package org.apache.streampark.console.core.response.flink;
+package org.apache.streampark.spark.core.serializable;
 
-import lombok.Getter;
-import lombok.Setter;
+import org.apache.hadoop.io.NullWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.lib.output.TextOutputFormat;
 
-import java.io.Serializable;
+/** Multiple text output format. */
+public class MultipleTextOutputsFormat
+    extends
+        MultipleOutputsFormat<NullWritable, Text> {
 
-/**
- * API response for {@code POST /flink/cluster/check}.
- */
-@Getter
-@Setter
-public class FlinkClusterCheckResponse implements Serializable {
-
-    private static final long serialVersionUID = 1L;
-
-    private int status;
-
-    private String msg;
-
-    private Serializable result;
+    public MultipleTextOutputsFormat() {
+        super(new TextOutputFormat<>());
+    }
 }

@@ -15,22 +15,19 @@
  * limitations under the License.
  */
 
-package org.apache.streampark.flink.client.response;
+package org.apache.streampark.spark.core.util;
 
-import java.io.Serializable;
+import java.util.Optional;
 
-/** Result of cancelling a Flink job. */
-public final class CancelResponse implements Serializable {
+/** Operand converters for Spark SQL commands. */
+public final class SqlCommandConverters {
 
-    private static final long serialVersionUID = 1L;
+    public static final SqlCommandConverter DEFAULT =
+        groups -> Optional.of(new String[]{groups.length > 0 ? groups[0] : ""});
 
-    private final String savepointDir;
+    public static final SqlCommandConverter NO_OPERANDS =
+        groups -> Optional.of(new String[0]);
 
-    public CancelResponse(String savepointDir) {
-        this.savepointDir = savepointDir;
-    }
-
-    public String savepointDir() {
-        return savepointDir;
+    private SqlCommandConverters() {
     }
 }
