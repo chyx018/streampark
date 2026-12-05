@@ -145,6 +145,7 @@ insert into `t_menu` values (130303, 130300, 'resource delete', NULL, NULL, 'res
 insert into `t_menu` values (140100, 140000, 'setting.system', '/setting/system', 'setting/system/View', null, null, '0', 1, 1, now(), now());
 insert into `t_menu` values (140200, 140000, 'setting.alarm', '/setting/alarm', 'setting/alarm/View', null, null, '0', 1, 2, now(), now());
 insert into `t_menu` values (140500, 140000, 'setting.flinkGateway', '/setting/flink-gateway', 'setting/FlinkGateway/index', null, null, '0', 1, 3, now(), now());
+insert into `t_menu` values (140600, 140000, 'setting.pyflink', '/setting/pyflink', 'setting/pyflink/index', 'menu:view', null, '0', 1, 7, now(), now());
 insert into `t_menu` values (140501, 140500, 'add', null, null, 'gateway:add', null, '1', 1, null, now(), now());
 insert into `t_menu` values (140502, 140500, 'update', null, null, 'gateway:update', null, '1', 1, null, now(), now());
 insert into `t_menu` values (140503, 140500, 'delete', null, null, 'gateway:delete', null, '1', 1, null, now(), now());
