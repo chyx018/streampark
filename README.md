@@ -42,6 +42,8 @@ Originally named StreamX, the project was renamed StreamPark in August 2022 and 
     * Supports Apache Flink and Apache Spark, enabling both stream processing and batch processing.
 * **Multi-Engine & Multi-Version Support**
     * Run and manage multi-version Flink/Spark applications.
+* **PyFlink Support**
+    * Run PyFlink jobs with a shared virtual environment that StreamPark builds and publishes from the console.
 * **Multi-Environment Compatibility**
     * Works on Standalone, YARN (Hadoop 2.x/3.x), and Kubernetes.
 * **Rich Ecosystems**

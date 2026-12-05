@@ -31,6 +31,18 @@ Naive UI 原生重构版前端，Maven 打包已切换至本工程。
 | 生产构建 | `pnpm build` 通过 |
 | 开发端口 | `10002`（旧版 `10001`） |
 
+## PyFlink 设置页
+
+`/setting/pyflink`（设置中心 → PyFlink 环境）管理实例级的 Python 虚拟环境：
+
+- 校验 Python Home 与 `requirements.txt`，预览 venv 命令，并显示本地/远端归档是否就绪；
+- 后台构建 venv：3 秒轮询进度、可取消，完整日志另存 `logs/pyflink/build-<id>.log`；
+- 构建成功后自动发布到远端 workspace（YARN 提交读取的路径）；
+- 新建 PyFlink 作业时自动预填 `python.executable` / `python.client.executable`
+  （`venv.zip/venv/bin/python3`），并置灰不支持的部署模式。
+
+权限：查看需 `pyflink:view`，构建与取消需 `pyflink:build`。
+
 ## 技术栈
 
 - Vue 3.5 + Vite 8 + TypeScript
