@@ -36,7 +36,7 @@
         <postgresql.version>42.5.1</postgresql.version>
         <mybatis-plus.version>3.5.3.1</mybatis-plus.version>
         <streampark.flink.shims.version>1.18</streampark.flink.shims.version>
-        <frontend.project.name>streampark-console-webapp</frontend.project.name>
+        <frontend.project.name>streampark-console-webapp-v2</frontend.project.name>
         <CodeCacheSize>512m</CodeCacheSize>
 
         <commons-compress.version>1.21</commons-compress.version>
@@ -723,8 +723,8 @@
                                     <goal>install-node-and-pnpm</goal>
                                 </goals>
                                 <configuration>
-                                    <nodeVersion>v16.16.0</nodeVersion>
-                                    <pnpmVersion>8.5.0</pnpmVersion>
+                                    <nodeVersion>v20.19.0</nodeVersion>
+                                    <pnpmVersion>10.33.0</pnpmVersion>
                                 </configuration>
                             </execution>
                             <execution>
@@ -734,7 +734,8 @@
                                 </goals>
                                 <phase>generate-resources</phase>
                                 <configuration>
-                                    <arguments>install --ignore-scripts</arguments>
+                                    <!-- Vite 8 rolldown needs postinstall native bindings (v1 Vite 4 used ignore-scripts) -->
+                                    <arguments>install --frozen-lockfile</arguments>
                                 </configuration>
                             </execution>
                             <execution>
