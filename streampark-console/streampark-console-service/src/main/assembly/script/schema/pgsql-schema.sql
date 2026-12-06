@@ -44,6 +44,14 @@ drop table if exists "public"."t_team";
 drop table if exists "public"."t_variable";
 drop table if exists "public"."t_external_link";
 drop table if exists "public"."t_yarn_queue";
+drop table if exists "public"."t_app";
+drop table if exists "public"."t_spark_app";
+drop table if exists "public"."t_spark_app_backup";
+drop table if exists "public"."t_spark_config";
+drop table if exists "public"."t_spark_effective";
+drop table if exists "public"."t_spark_env";
+drop table if exists "public"."t_spark_log";
+drop table if exists "public"."t_spark_sql";
 
 -- ----------------------------
 -- drop sequence if exists
@@ -71,6 +79,14 @@ drop sequence if exists "public"."streampark_t_team_id_seq";
 drop sequence if exists "public"."streampark_t_variable_id_seq";
 drop sequence if exists "public"."streampark_t_external_link_id_seq";
 drop sequence if exists "public"."streampark_t_yarn_queue_id_seq";
+drop sequence if exists "public"."streampark_t_app_id_seq";
+drop sequence if exists "public"."streampark_t_spark_app_id_seq";
+drop sequence if exists "public"."streampark_t_spark_app_backup_id_seq";
+drop sequence if exists "public"."streampark_t_spark_config_id_seq";
+drop sequence if exists "public"."streampark_t_spark_effective_id_seq";
+drop sequence if exists "public"."streampark_t_spark_env_id_seq";
+drop sequence if exists "public"."streampark_t_spark_log_id_seq";
+drop sequence if exists "public"."streampark_t_spark_sql_id_seq";
 
 -- ----------------------------
 -- drop trigger if exists
@@ -192,7 +208,7 @@ create sequence "public"."streampark_t_flink_app_id_seq"
     increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
 
 create table "public"."t_flink_app" (
-  "id" int8 not null,
+  "id" int8 not null default nextval('streampark_t_flink_app_id_seq'::regclass),
   "team_id" int8,
   "job_type" int2,
   "deploy_mode" int2,
@@ -841,6 +857,210 @@ comment on column "public"."t_yarn_queue"."modify_time" is 'modify time';
 
 alter table "public"."t_yarn_queue" add constraint "t_yarn_queue_pkey" primary key ("id");
 alter table "public"."t_yarn_queue" add constraint "unique_team_id_queue_label" unique("team_id", "queue_label");
+
+-- ----------------------------
+-- table structure for t_app
+-- ----------------------------
+create sequence "public"."streampark_t_app_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_app" (
+  "id" int8 not null default nextval('streampark_t_app_id_seq'::regclass),
+  "job_type" int2,
+  "create_time" timestamp(6),
+  "modify_time" timestamp(6)
+)
+;
+alter table "public"."t_app" add constraint "t_app_pkey" primary key ("id");
+
+-- ----------------------------
+-- table structure for t_spark_app
+-- ----------------------------
+create sequence "public"."streampark_t_spark_app_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_app" (
+  "id" int8 not null default nextval('streampark_t_spark_app_id_seq'::regclass),
+  "team_id" int8 not null,
+  "job_type" int2,
+  "app_type" int2,
+  "version_id" int8,
+  "app_name" varchar(255) collate "pg_catalog"."default",
+  "deploy_mode" int2,
+  "resource_from" int2,
+  "project_id" int8,
+  "module" varchar(255) collate "pg_catalog"."default",
+  "main_class" varchar(255) collate "pg_catalog"."default",
+  "jar" varchar(255) collate "pg_catalog"."default",
+  "jar_check_sum" int8,
+  "app_properties" text collate "pg_catalog"."default",
+  "app_args" text collate "pg_catalog"."default",
+  "cluster_id" varchar(64) collate "pg_catalog"."default",
+  "yarn_queue" varchar(128) collate "pg_catalog"."default",
+  "k8s_master_url" varchar(128) collate "pg_catalog"."default",
+  "k8s_container_image" varchar(128) collate "pg_catalog"."default",
+  "k8s_image_pull_policy" int2 default 1,
+  "k8s_service_account" varchar(64) collate "pg_catalog"."default",
+  "k8s_namespace" varchar(64) collate "pg_catalog"."default",
+  "k8s_driver_pod_template" text collate "pg_catalog"."default",
+  "k8s_executor_pod_template" text collate "pg_catalog"."default",
+  "k8s_hadoop_integration" boolean default false,
+  "hadoop_user" varchar(64) collate "pg_catalog"."default",
+  "restart_size" int4,
+  "restart_count" int4,
+  "state" int2,
+  "options" text collate "pg_catalog"."default",
+  "option_state" int2,
+  "option_time" timestamp(6),
+  "user_id" int8,
+  "description" varchar(255) collate "pg_catalog"."default",
+  "tracking" int2,
+  "release" int2 default 1,
+  "build" boolean default true,
+  "alert_id" int8,
+  "create_time" timestamp(6),
+  "modify_time" timestamp(6),
+  "start_time" timestamp(6),
+  "end_time" timestamp(6),
+  "duration" int8,
+  "tags" varchar(500) collate "pg_catalog"."default",
+  "driver_cores" varchar(64) collate "pg_catalog"."default",
+  "driver_memory" varchar(64) collate "pg_catalog"."default",
+  "executor_cores" varchar(64) collate "pg_catalog"."default",
+  "executor_memory" varchar(64) collate "pg_catalog"."default",
+  "executor_max_nums" varchar(64) collate "pg_catalog"."default",
+  "num_tasks" int8,
+  "num_completed_tasks" int8,
+  "num_stages" int8,
+  "num_completed_stages" int8,
+  "used_memory" int8,
+  "used_v_cores" int8
+)
+;
+alter table "public"."t_spark_app" add constraint "t_spark_app_pkey" primary key ("id");
+create index "inx_spark_job_type" on "public"."t_spark_app" using btree (
+  "job_type" "pg_catalog"."int2_ops" asc nulls last
+);
+create index "inx_spark_track" on "public"."t_spark_app" using btree (
+  "tracking" "pg_catalog"."int2_ops" asc nulls last
+);
+create index "inx_spark_team" on "public"."t_spark_app" using btree (
+  "team_id" "pg_catalog"."int8_ops" asc nulls last
+);
+
+-- ----------------------------
+-- table structure for t_spark_app_backup
+-- ----------------------------
+create sequence "public"."streampark_t_spark_app_backup_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_app_backup" (
+  "id" int8 not null default nextval('streampark_t_spark_app_backup_id_seq'::regclass),
+  "app_id" int8,
+  "sql_id" int8,
+  "config_id" int8,
+  "version" int4,
+  "path" varchar(128) collate "pg_catalog"."default",
+  "description" varchar(255) collate "pg_catalog"."default",
+  "create_time" timestamp(6)
+)
+;
+alter table "public"."t_spark_app_backup" add constraint "t_spark_app_backup_pkey" primary key ("id");
+
+-- ----------------------------
+-- table structure for t_spark_config
+-- ----------------------------
+create sequence "public"."streampark_t_spark_config_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_config" (
+  "id" int8 not null default nextval('streampark_t_spark_config_id_seq'::regclass),
+  "app_id" int8 not null,
+  "format" int2 not null default 0,
+  "version" int4 not null,
+  "latest" int2 not null default 0,
+  "content" text collate "pg_catalog"."default" not null,
+  "create_time" timestamp(6)
+)
+;
+alter table "public"."t_spark_config" add constraint "t_spark_config_pkey" primary key ("id");
+
+-- ----------------------------
+-- table structure for t_spark_effective
+-- ----------------------------
+create sequence "public"."streampark_t_spark_effective_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_effective" (
+  "id" int8 not null default nextval('streampark_t_spark_effective_id_seq'::regclass),
+  "app_id" int8 not null,
+  "target_type" int2 not null,
+  "target_id" int8 not null,
+  "create_time" timestamp(6)
+)
+;
+alter table "public"."t_spark_effective" add constraint "t_spark_effective_pkey" primary key ("id");
+alter table "public"."t_spark_effective" add constraint "un_spark_effective_inx" unique("app_id", "target_type");
+
+-- ----------------------------
+-- table structure for t_spark_env
+-- ----------------------------
+create sequence "public"."streampark_t_spark_env_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_env" (
+  "id" int8 not null default nextval('streampark_t_spark_env_id_seq'::regclass),
+  "spark_name" varchar(128) collate "pg_catalog"."default" not null,
+  "spark_home" varchar(255) collate "pg_catalog"."default" not null,
+  "version" varchar(64) collate "pg_catalog"."default" not null,
+  "scala_version" varchar(64) collate "pg_catalog"."default" not null,
+  "spark_conf" text collate "pg_catalog"."default" not null,
+  "is_default" int2 not null default 0,
+  "description" varchar(255) collate "pg_catalog"."default",
+  "create_time" timestamp(6)
+)
+;
+alter table "public"."t_spark_env" add constraint "t_spark_env_pkey" primary key ("id");
+alter table "public"."t_spark_env" add constraint "un_spark_env_name" unique("spark_name");
+
+-- ----------------------------
+-- table structure for t_spark_log
+-- ----------------------------
+create sequence "public"."streampark_t_spark_log_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_log" (
+  "id" int8 not null default nextval('streampark_t_spark_log_id_seq'::regclass),
+  "app_id" int8,
+  "spark_app_id" varchar(64) collate "pg_catalog"."default",
+  "track_url" varchar(255) collate "pg_catalog"."default",
+  "success" int2,
+  "exception" text collate "pg_catalog"."default",
+  "option_time" timestamp(6),
+  "option_name" int2,
+  "user_id" int8
+)
+;
+alter table "public"."t_spark_log" add constraint "t_spark_log_pkey" primary key ("id");
+
+-- ----------------------------
+-- table structure for t_spark_sql
+-- ----------------------------
+create sequence "public"."streampark_t_spark_sql_id_seq"
+    increment 1 start 10000 cache 1 minvalue 10000 maxvalue 9223372036854775807;
+
+create table "public"."t_spark_sql" (
+  "id" int8 not null default nextval('streampark_t_spark_sql_id_seq'::regclass),
+  "app_id" int8,
+  "sql" text collate "pg_catalog"."default",
+  "team_resource" varchar(64) collate "pg_catalog"."default",
+  "dependency" text collate "pg_catalog"."default",
+  "version" int4,
+  "candidate" int2 not null default 1,
+  "create_time" timestamp(6)
+)
+;
+alter table "public"."t_spark_sql" add constraint "t_spark_sql_pkey" primary key ("id");
 
 
 -- -----------------------------------------
