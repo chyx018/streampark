@@ -397,10 +397,115 @@ curl -s -H "Content-Type: application/json" -H "Authorization: <token>" \
 | `JAVA_TOOL_OPTIONS` 后启动报 `requires JDK 11 or later (current: )` | JVM 打印 `Picked up JAVA_TOOL_OPTIONS` 打断版本解析 | 用 `config.yaml` 覆盖，不要用该变量传参 |
 | 页面 404（仅 `/passport` 可用） | 发行包未打入前端 | 用 `-Pwebapp` 构建，或把 `webapp-v2/dist` 拷入 console 的 `static` 再打包 |
 | Windows 上 `file:///` 发布失败 | Hadoop LocalFileSystem 需要 `HADOOP_HOME` + winutils | 生产环境无此问题；本地改用无 scheme 路径 |
+| 登录请求一直挂起不返回 | 新装系统熵低，`SecureRandom.getInstanceStrong()` 阻塞 `/dev/random` | 用 `java.security.properties` 把 `securerandom.strongAlgorithms` 覆盖为 `NativePRNGNonBlocking:SUN` |
+| SeaTunnel-Web 报 `Access denied for user 'root'@'localhost'` | 未激活 `h2`/`pg` profile，应用走了默认 MySQL 配置 | 用环境变量 `SPRING_PROFILES_ACTIVE=h2` 或 `=pg` 启动（启动脚本不转发应用参数） |
+| SeaTunnel-Web 启动成功但作业/连接器功能报 `Connection refused` | `SEATUNNEL_ENGINE_BASE_URL` 不可达或引擎未启动 | 确认引擎地址与端口可达（如 `http://192.168.10.1:8090`） |
 
 ---
 
-## 9. 实测记录（2026-12-06）
+## 9. 混合部署实例：CentOS 7 虚拟机（裸机）+ 宿主机容器（实测）
+
+本节是 2026-12-06 实际跑通的部署：控制台与 SeaTunnel-Web 以裸机方式装在 CentOS 7 虚拟机里，元数据库和 SeaTunnel 引擎复用宿主机 Kiri 里的容器。
+
+### 9.1 拓扑
+
+| 组件 | 安装位置 | 访问地址 | 说明 |
+|---|---|---|---|
+| StreamPark 3.0.0 | VM 裸机 `/opt/streampark` | `192.168.10.136:10000` | JDK 11，H2 元数据库，前端已内置 |
+| SeaTunnel-Web 3.1.0-SNAPSHOT | VM 裸机 `/opt/st-web/apache-seatunnel-web-3.1.0-SNAPSHOT` | `192.168.10.136:8801/ui/` | JDK 17，`pg` profile |
+| SeaTunnel Engine 3.1.0 | 宿主机 Kiri 容器 `ai-seatunnel` | `192.168.10.1:8090`（容器 8080） | SeaTunnel-Web 通过 REST 提交作业 |
+| PostgreSQL 19 | 宿主机 Kiri 容器 `ai-pg` | `192.168.10.1:5432`，库 `seatunnel_vm` | 账号 `dolphinscheduler` |
+
+虚拟机通过 VMware NAT 网关 `192.168.10.1` 访问宿主机发布的端口；Kiri 容器监听 `0.0.0.0`，因此宿主机防火墙需放行 5432 与 8090。
+
+### 9.2 虚拟机准备（无人值守安装）
+
+- 安装介质：CentOS 7.9 Everything ISO（离线包含 JDK 11、open-vm-tools、MariaDB 等）
+- 自动安装：把 `ks.cfg` 打成卷标为 `OEMDRV` 的 ISO，作为第二块光驱，Anaconda 会自动加载
+- 两个必须注意的点：
+  1. `.vmx` 中的 ISO 路径必须是纯 ASCII：中文路径会被 VMware 按单字节解码成乱码，虚拟机会报 “No operating system was found”
+  2. kickstart 末尾用 `poweroff` 而不是 `reboot`，否则安装完成后又会从光盘引导，进入死循环
+- 系统账号：`dev/streampark`（`sudo` 免密）
+
+### 9.3 PostgreSQL：创建独立数据库（宿主机 Kiri）
+
+不要复用默认库或共享库。宿主机 `ai-pg` 的默认库是 `dolphinscheduler`，另有 `seatunnel` 库被 Kiri 里的 SeaTunnel-Web 占用，因此给虚拟机实例单独建库：
+
+```shell
+docker exec ai-pg psql -U dolphinscheduler -d postgres -c "create database seatunnel_vm"
+```
+
+### 9.4 部署 StreamPark（裸机）
+
+```shell
+# 1) 解压发行包（含前端）
+sudo mkdir -p /opt/streampark-install
+sudo tar -zxf apache-streampark-3.0.0-bin.tar.gz -C /opt/streampark-install
+sudo ln -sfn /opt/streampark-install/apache-streampark-3.0.0-bin /opt/streampark
+sudo chown -R dev:dev /opt/streampark-install
+
+# 2) conf/config.yaml：dialect=h2、local=/data/streampark、remote=/streampark-remote、port=10000
+
+# 3) 新系统熵低会导致登录挂起，先覆盖强随机算法
+printf 'securerandom.strongAlgorithms=NativePRNGNonBlocking:SUN\n' \
+  > /opt/streampark/conf/security-egd.properties
+echo '-Djava.security.properties=/opt/streampark/conf/security-egd.properties' \
+  >> /opt/streampark/bin/jvm_opts.sh
+
+# 4) 启动
+export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+cd /opt/streampark && bin/startup.sh
+```
+
+验证：`curl -o /dev/null -w "%{http_code}" http://192.168.10.136:10000/` 返回 200，`admin/streampark` 可登录。
+
+### 9.5 部署 SeaTunnel-Web（裸机，使用宿主机 PG 与引擎）
+
+**关键差异**：用 `SPRING_PROFILES_ACTIVE` 传 profile，不然后端启动脚本会把 `--spring.profiles.active` 当成 JVM 参数，进程直接退出。
+
+```shell
+D=/opt/st-web/apache-seatunnel-web-3.1.0-SNAPSHOT
+export JAVA_HOME=/opt/jdk-17
+export SEATUNNEL_HOME=$D
+export ST_WEB_BASEDIR_PATH=$D
+export SPRING_PROFILES_ACTIVE=pg
+export SEATUNNEL_DB_URL="jdbc:postgresql://192.168.10.1:5432/seatunnel_vm"
+export SEATUNNEL_DB_USER=dolphinscheduler
+export SEATUNNEL_DB_PASSWORD=dolphinscheduler
+export SEATUNNEL_ENGINE_BASE_URL=http://192.168.10.1:8090
+export JAVA_OPTS="-Xmx768m -Djava.security.properties=$D/conf/security.properties"
+bash $D/bin/seatunnel-backend-daemon.sh start
+```
+
+`pg` profile 启动时会执行 `script/seatunnel_server_pg.sql`（幂等，建 14 张表并写入 `admin/admin` 种子）。
+
+验证：
+
+```shell
+# 登录
+curl -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin"}' \
+  http://192.168.10.136:8801/seatunnel/api/v1/user/login
+
+# 元数据表
+docker exec ai-pg psql -U dolphinscheduler -d seatunnel_vm -tAc \
+  "select count(*) from information_schema.tables where table_schema='public'"   # 14
+
+# 引擎连通（宿主机）
+curl http://192.168.10.1:8090/overview
+```
+
+应用日志中出现 `源连接器元数据已成功加载: source=46 transform=8 sink=44`，说明 SeaTunnel-Web 已从 Kiri 的 SeaTunnel 引擎成功拉取连接器元数据。
+
+### 9.6 连通性与运维
+
+- VM 到宿主机：`bash -c "</dev/tcp/192.168.10.1/5432"` 与 `curl http://192.168.10.1:8090/overview` 应成功；失败先查 Windows 防火墙
+- 两个服务都未配置 systemd，VM 重启后需手动启动；可在验证完成后补 unit
+- 建议给虚拟机打快照（本实例快照名为 `after-baremetal-install`）
+
+---
+
+## 10. 实测记录（2026-12-06）
 
 | 场景 | 结果 |
 |---|---|
@@ -410,3 +515,8 @@ curl -s -H "Content-Type: application/json" -H "Authorization: <token>" \
 | 自增 id | 空表插入 `t_flink_app`/`t_spark_app` 能生成 id（10000 起，避开种子 100000） |
 | MySQL | 脚本配对已做静态校验（schema 覆盖全部 data 目标表）；本机未装 MySQL 驱动，未做运行时验证 |
 | 控制台 UI | 页面、登录、菜单、PyFlink 校验/构建/发布/取消均通过（H2 与 PG 两种库） |
+| CentOS 7 虚拟机（裸机） | StreamPark 3.0.0：`/` 返回 200、`admin/streampark` 登录成功、菜单含 PyFlink 页 |
+| CentOS 7 虚拟机（裸机） | SeaTunnel-Web 3.1.0-SNAPSHOT：`/ui/` 返回 200、`admin/admin` 登录成功（`pg` profile） |
+| Kiri PostgreSQL 专用库 | `seatunnel_vm` 建库成功，`pg` profile 自动建 14 张表并写入种子用户 |
+| Kiri SeaTunnel 引擎 | `http://192.168.10.1:8090/overview` 可达；Web 启动日志显示连接器元数据加载成功（source=46 transform=8 sink=44） |
+| 低熵环境 | 修复前登录挂起；覆盖 `securerandom.strongAlgorithms` 后登录 0.4s 返回 |

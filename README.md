@@ -88,6 +88,12 @@ Please head to the [releases page](https://streampark.apache.org/download) to do
 
 [Official Documentation](https://streampark.apache.org/docs/get-started)
 
+Branch documentation:
+
+- [Deployment guide (zh-CN)](docs/deployment-cn.md)
+- [Usage guide (zh-CN)](docs/usage-cn.md)
+- [PyFlink environment management](docs/pyflink.md)
+
 ## 💋 Our users
 
 Various companies and organizations use Apache StreamPark for research, production and commercial products. Are you using this project? [Welcome to add your company](https://github.com/apache/streampark/issues/163)!
