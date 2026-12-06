@@ -411,10 +411,10 @@ curl -s -H "Content-Type: application/json" -H "Authorization: <token>" \
 
 | 组件 | 安装位置 | 访问地址 | 说明 |
 |---|---|---|---|
-| StreamPark 3.0.0 | VM 裸机 `/opt/streampark` | `192.168.10.136:10000` | JDK 11，H2 元数据库，前端已内置 |
+| StreamPark 3.0.0 | VM 裸机 `/opt/streampark` | `192.168.10.136:10000` | JDK 11，元数据库为 Kiri PG 专用库 `streampark_vm`，前端已内置 |
 | SeaTunnel-Web 3.1.0-SNAPSHOT | VM 裸机 `/opt/st-web/apache-seatunnel-web-3.1.0-SNAPSHOT` | `192.168.10.136:8801/ui/` | JDK 17，`pg` profile |
 | SeaTunnel Engine 3.1.0 | 宿主机 Kiri 容器 `ai-seatunnel` | `192.168.10.1:8090`（容器 8080） | SeaTunnel-Web 通过 REST 提交作业 |
-| PostgreSQL 19 | 宿主机 Kiri 容器 `ai-pg` | `192.168.10.1:5432`，库 `seatunnel_vm` | 账号 `dolphinscheduler` |
+| PostgreSQL 19 | 宿主机 Kiri 容器 `ai-pg` | `192.168.10.1:5432`，库 `streampark_vm`、`seatunnel_vm` | 账号 `dolphinscheduler` |
 
 虚拟机通过 VMware NAT 网关 `192.168.10.1` 访问宿主机发布的端口；Kiri 容器监听 `0.0.0.0`，因此宿主机防火墙需放行 5432 与 8090。
 
@@ -427,13 +427,32 @@ curl -s -H "Content-Type: application/json" -H "Authorization: <token>" \
   2. kickstart 末尾用 `poweroff` 而不是 `reboot`，否则安装完成后又会从光盘引导，进入死循环
 - 系统账号：`dev/streampark`（`sudo` 免密）
 
-### 9.3 PostgreSQL：创建独立数据库（宿主机 Kiri）
+### 9.3 PostgreSQL：为两个实例各建独立数据库（宿主机 Kiri）
 
-不要复用默认库或共享库。宿主机 `ai-pg` 的默认库是 `dolphinscheduler`，另有 `seatunnel` 库被 Kiri 里的 SeaTunnel-Web 占用，因此给虚拟机实例单独建库：
+不要复用默认库或已有共享库。宿主机 `ai-pg` 的默认库是 `dolphinscheduler`，另有 `seatunnel` 库被 Kiri 里的 SeaTunnel-Web 占用。因此：
 
 ```shell
+# SeaTunnel-Web 的元数据库
 docker exec ai-pg psql -U dolphinscheduler -d postgres -c "create database seatunnel_vm"
+
+# StreamPark 的元数据库
+docker exec ai-pg psql -U dolphinscheduler -d postgres -c "create database streampark_vm"
 ```
+
+StreamPark 使用本分支修复后的 PG 脚本初始化（注意：发行包若构建于修复之前，包内 `script/` 是旧脚本，请用仓库当前脚本或重新打包）：
+
+```shell
+docker cp script/schema/pgsql-schema.sql ai-pg:/tmp/
+docker cp script/data/pgsql-data.sql ai-pg:/tmp/
+docker exec ai-pg psql -U dolphinscheduler -d streampark_vm -v ON_ERROR_STOP=1 -f /tmp/pgsql-schema.sql
+docker exec ai-pg psql -U dolphinscheduler -d streampark_vm -v ON_ERROR_STOP=1 -f /tmp/pgsql-data.sql
+
+# 期望结果
+docker exec ai-pg psql -U dolphinscheduler -d streampark_vm -tAc \
+  "select (select count(*) from t_menu)||' menus, '||(select count(*) from t_role_menu)||' role_menu'"   # 97 menus, 124 role_menu
+```
+
+SeaTunnel-Web 的 `pg` profile 会在启动时自动执行 `seatunnel_server_pg.sql`（幂等，14 张表 + `admin/admin` 种子），无需手工建表。
 
 ### 9.4 部署 StreamPark（裸机）
 
@@ -444,7 +463,14 @@ sudo tar -zxf apache-streampark-3.0.0-bin.tar.gz -C /opt/streampark-install
 sudo ln -sfn /opt/streampark-install/apache-streampark-3.0.0-bin /opt/streampark
 sudo chown -R dev:dev /opt/streampark-install
 
-# 2) conf/config.yaml：dialect=h2、local=/data/streampark、remote=/streampark-remote、port=10000
+# 2) conf/config.yaml：连接 Kiri PG 的专用库（其余保持默认）
+#    dialect: pgsql
+#    url:      jdbc:postgresql://192.168.10.1:5432/streampark_vm?stringtype=unspecified
+#    username: dolphinscheduler
+#    password: dolphinscheduler
+#    streampark.workspace.local: /data/streampark
+#    streampark.workspace.remote: /streampark-remote
+#    server.port: 10000
 
 # 3) 新系统熵低会导致登录挂起，先覆盖强随机算法
 printf 'securerandom.strongAlgorithms=NativePRNGNonBlocking:SUN\n' \
@@ -452,12 +478,14 @@ printf 'securerandom.strongAlgorithms=NativePRNGNonBlocking:SUN\n' \
 echo '-Djava.security.properties=/opt/streampark/conf/security-egd.properties' \
   >> /opt/streampark/bin/jvm_opts.sh
 
-# 4) 启动
+# 4) 启动（PostgreSQL 驱动 postgresql-42.5.1.jar 已随发行包提供）
 export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+export SPRING_PROFILES_ACTIVE=pgsql
 cd /opt/streampark && bin/startup.sh
 ```
 
-验证：`curl -o /dev/null -w "%{http_code}" http://192.168.10.136:10000/` 返回 200，`admin/streampark` 可登录。
+验证：`curl -o /dev/null -w "%{http_code}" http://192.168.10.136:10000/` 返回 200，`admin/streampark` 可登录；在宿主机执行
+`docker exec ai-pg psql -U dolphinscheduler -d streampark_vm -tAc "select count(*) from pg_stat_activity where datname='streampark_vm'"` 可以看到来自虚拟机的连接。
 
 ### 9.5 部署 SeaTunnel-Web（裸机，使用宿主机 PG 与引擎）
 
@@ -515,8 +543,8 @@ curl http://192.168.10.1:8090/overview
 | 自增 id | 空表插入 `t_flink_app`/`t_spark_app` 能生成 id（10000 起，避开种子 100000） |
 | MySQL | 脚本配对已做静态校验（schema 覆盖全部 data 目标表）；本机未装 MySQL 驱动，未做运行时验证 |
 | 控制台 UI | 页面、登录、菜单、PyFlink 校验/构建/发布/取消均通过（H2 与 PG 两种库） |
-| CentOS 7 虚拟机（裸机） | StreamPark 3.0.0：`/` 返回 200、`admin/streampark` 登录成功、菜单含 PyFlink 页 |
+| CentOS 7 虚拟机（裸机） | StreamPark 3.0.0：`/` 返回 200、`admin/streampark` 登录成功、菜单含 PyFlink 页（元数据库为 Kiri PG 的 `streampark_vm`） |
 | CentOS 7 虚拟机（裸机） | SeaTunnel-Web 3.1.0-SNAPSHOT：`/ui/` 返回 200、`admin/admin` 登录成功（`pg` profile） |
-| Kiri PostgreSQL 专用库 | `seatunnel_vm` 建库成功，`pg` profile 自动建 14 张表并写入种子用户 |
+| Kiri PostgreSQL 专用库 | `seatunnel_vm`：`pg` profile 自动建 14 张表并写入种子用户；`streampark_vm`：执行修复后的 pgsql 脚本，users=1、menus=97、role_menu=124 |
 | Kiri SeaTunnel 引擎 | `http://192.168.10.1:8090/overview` 可达；Web 启动日志显示连接器元数据加载成功（source=46 transform=8 sink=44） |
 | 低熵环境 | 修复前登录挂起；覆盖 `securerandom.strongAlgorithms` 后登录 0.4s 返回 |
