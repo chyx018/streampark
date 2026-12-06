@@ -1,199 +1,412 @@
-# StreamPark 逻辑部署说明
+# StreamPark 部署指南
 
-本文说明本分支（`integration/3.0`，版本 3.0.0）的逻辑架构、部署形态、端口、存储布局、关键配置与验证方法。文中标注「已验证」的内容在本机实际运行过。
+本文档面向运维人员，说明本分支（`integration/3.0`，版本 3.0.0）的部署环境、元数据库初始化、控制台配置、启动、验证与升级。文末「实测记录」列出了本文中经过实际运行验证的步骤。
 
-## 1. 逻辑架构
+> 阅读顺序建议：先看第 1 章确认环境，再按第 2 章初始化数据库，然后第 3、4 章配置并启动，最后按第 5 章验证。
+
+---
+
+## 1. 部署环境与系统依赖
+
+### 1.1 逻辑架构
 
 ```
-                         ┌──────────────────────────────┐
-  浏览器 (Vue3 + Naive UI) │  Console (Spring Boot 3 + Undertow) │
-                         └──────────────┬───────────────┘
-                                        │ JDBC
-                     ┌──────────────────┼───────────────────┐
-                     │                  │                   │
-              系统库 H2 / MySQL    本地 workspace        远端 workspace
-              作业、环境、菜单      插件、shims、上传       HDFS：作业 jar、
-              权限、告警等          资源、构建产物           python/venv.zip
-                                        │
-                              Flink shims 类加载器
-                              (flink-1.18 ~ 2.3)
-                                        │
-                  ┌─────────────────────┼──────────────────────┐
-             YARN 集群              Kubernetes              远程 Standalone
-        (application / session)   (session / application)   (REST)
+┌──────────────┐      HTTP       ┌───────────────────────────┐
+│  浏览器/API   │ ──────────────▶ │  StreamPark Console        │
+└──────────────┘                 │  (Spring Boot + Undertow)  │
+                                 └─────┬───────────┬──────────┘
+                                       │ JDBC      │ 文件系统
+                            ┌──────────▼───┐   ┌───▼──────────────────────┐
+                            │  元数据库      │   │  本地 workspace            │
+                            │ H2/MySQL/PG   │   │  plugins/shims/uploads/   │
+                            └──────────────┘   │  python/ logs/ ...        │
+                                               └───┬──────────────────────┘
+                                                   │ 发布作业资源
+                                       ┌───────────▼──────────────┐
+                                       │  远端 workspace (HDFS)     │
+                                       │  jars/ python/venv.zip    │
+                                       └───────────┬──────────────┘
+                                                   │ 提交
+                                ┌──────────────────▼───────────────────┐
+                                │ Flink 集群：YARN / K8s / Standalone   │
+                                └──────────────────────────────────────┘
 ```
 
-核心组件：
+| 角色 | 职责 | 部署位置 |
+|---|---|---|
+| Console | Web 界面、REST API、作业管理、引擎登记、PyFlink 环境构建 | 1 台（单活） |
+| 元数据库 | 作业、环境、团队、菜单权限、告警等元数据 | 与 Console 同机或独立 |
+| 本地 workspace | 插件、shims、上传资源、构建产物、日志 | Console 所在机器，须可写 |
+| 远端 workspace | YARN 作业读取的 jar 与 `python/venv.zip` | HDFS（YARN 场景） |
+| Flink 集群 | 实际运行作业 | 由现有大数据平台提供 |
 
-| 组件 | 职责 |
-|---|---|
-| `streampark-console-service` | Web 控制台，登录/权限（Shiro + JWT）、作业管理、环境登记、PyFlink 环境构建 |
-| `streampark-common` | 配置模型、workspace 布局、文件系统抽象（`FsOperator`）、工具类、PyFlink 构建与打包工具 |
-| Flink shims（1.18–2.3） | 按 Flink 版本隔离的提交与 SQL 客户端实现，`FlinkShimsProxy` 负责类加载 |
-| Watchers | `FlinkAppHttpWatcher`、`SparkAppHttpWatcher`、K8s watcher 轮询作业状态并回写数据库 |
+> 控制台是单活服务，不需要多节点选举；高可用通过数据库与运维侧重启保障，而不是多实例同时写同一 workspace。
 
-## 2. 部署形态
+### 1.2 软硬件要求
 
-| 形态 | 系统库 | 远端存储 | 适用场景 |
+| 项目 | 最低 | 推荐（生产） | 说明 |
 |---|---|---|---|
-| 单机评估 | H2（文件库） | 本地路径即可 | 本机体验、功能验证（本文已验证的形态） |
-| 生产推荐 | MySQL 或 PostgreSQL | HDFS | 多用户、作业生命周期管理 |
-| 容器 | H2/MySQL | HDFS（YARN 场景） | 快速拉起，仓库自带 `docker/docker-compose.yaml` |
+| CPU | 4 核 | 8 核 | 构建（Maven/前端）与并发提交较吃 CPU |
+| 内存 | 8 GB | 16 GB | JVM 默认 `-Xms512m -Xmx1g`，可调 |
+| 磁盘 | 50 GB | 200 GB+ | 本地 workspace 缓存 Shims、客户端 jar、上传资源与 venv 归档 |
+| 操作系统 | Linux x86_64 | Linux x86_64 | 生产建议 Linux；Windows 仅用于本地评估 |
+| 文件系统 | 本地盘 | 本地盘 + 独立数据盘 | workspace 不要放在发行包目录内 |
 
-三种形态的控制台是同一个进程，差别只在 `conf/config.yaml` 与外部依赖。
+> 上表为经验值，控制台本身资源消耗不大，主要压力来自它调度的 Flink/YARN 侧。
 
-## 3. 端口
+### 1.3 系统依赖
 
-| 端口 | 用途 |
+| 依赖 | 版本 | 必需性 | 说明 |
+|---|---|---|---|
+| JDK | 11+ | 必需 | 编译与运行；启动脚本已带 `--add-opens` 参数 |
+| Hadoop | 3.x | YARN 场景必需 | 需要 `HADOOP_HOME` 或 `HADOOP_CONF_DIR`；纯本地 H2 评估可不需要 |
+| Flink | 1.17–2.3 | 运行作业必需 | 通过 Shims 支持多版本，需在控制台登记 |
+| Spark | 3.5+ / 4.x | 可选 | 本分支支持 Spark 作业 |
+| Python | 3.8–3.11 | PyFlink 必需 | `apache-flink` 轮子覆盖范围有限 |
+| MySQL / PostgreSQL | MySQL 5.7+ / PG 12+ | 生产必需 | 二选一，见第 2 章 |
+| Docker | 24+ | 可选 | 仅容器化运行或构建 K8s 镜像时需要 |
+
+系统检查（Linux）：
+
+```shell
+java -version                      # 确认 JDK 11+
+ulimit -n                          # 建议 65536
+timedatectl status                 # 与集群时间同步（Kerberos/YARN 场景必须）
+df -h /data                        # workspace 所在盘剩余空间
+```
+
+> 与 Doris 不同，StreamPark 控制台本身不要求关闭 swap、不要求调 `vm.max_map_count`；这些是 Flink/Hadoop 集群侧的约束，请在集群节点上检查。
+
+### 1.4 端口规划
+
+| 端口 | 所在组件 | 用途 | 是否可改 |
+|---|---|---|---|
+| 10000 | Console | HTTP（页面 + REST API） | 可，`server.port` |
+| 10002 | 前端开发服务器 | 仅前端本地开发 | — |
+| 3306 / 5432 | MySQL / PostgreSQL | 元数据库 | 按数据库实际 |
+| 8020 / 9000 | HDFS NameNode | 远端 workspace | 按集群实际 |
+| 8088 / 8443 | YARN ResourceManager | 作业提交与状态 | 按集群实际 |
+| 8081 | Flink JobManager | Standalone 场景 | 按集群实际 |
+
+部署前确认 10000 未被占用：
+
+```shell
+ss -lntp | grep 10000
+```
+
+---
+
+## 2. 元数据库部署与初始化
+
+发行包解压后，**元数据库类型与连接信息配置在 `$APP_HOME/conf/config.yaml` 的 `datasource:` 段**；**初始化 SQL 放在 `$APP_HOME/script/` 目录**，MySQL 与 PostgreSQL 使用完全不同的脚本文件。
+
+### 2.1 三种数据库对比
+
+| 数据库 | 初始化方式 | 适用场景 | 脚本 |
+|---|---|---|---|
+| H2（默认） | **自动**：启动时执行 schema + data | 本地评估、单机体验 | 随 jar 打包，无需手工执行 |
+| MySQL | **手工**：先 schema 后 data | 生产常用 | `script/schema/mysql-schema.sql`、`script/data/mysql-data.sql` |
+| PostgreSQL | **手工**：先 schema 后 data | 生产常用 | `script/schema/pgsql-schema.sql`、`script/data/pgsql-data.sql` |
+
+**关键差异**：H2 的表结构与种子数据由 `SpringProperties` 在启动时自动执行（data 脚本 `continue-on-error=true`，重复启动不会失败）；**MySQL 与 PostgreSQL 不会自动建表或灌数据**，必须先手工执行对应脚本，且两个数据库的脚本**不能混用**。
+
+### 2.2 配置文件位置
+
+```
+$APP_HOME/
+├── bin/                 # 启动/停止脚本
+├── conf/
+│   └── config.yaml      # ★ 元数据库、端口、workspace 全部在这里
+├── lib/                 # 依赖 jar
+├── script/
+│   ├── schema/
+│   │   ├── mysql-schema.sql
+│   │   └── pgsql-schema.sql
+│   ├── data/
+│   │   ├── mysql-data.sql
+│   │   └── pgsql-data.sql
+│   └── upgrade/
+│       ├── mysql/       # 1.2.3.sql、2.0.0.sql … 2.2.3.sql
+│       └── pgsql/       # 2.1.0.sql … 2.2.3.sql
+└── temp/
+```
+
+`conf/config.yaml` 的 `datasource` 段：
+
+```yaml
+datasource:
+    dialect: h2            # h2 | mysql | pgsql
+    h2-data-dir: ~/streampark/h2-data
+
+    # dialect 为 mysql 或 pgsql 时填写
+    username: root
+    password: ******
+    url: jdbc:mysql://127.0.0.1:3306/streampark?useUnicode=true&characterEncoding=UTF-8&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=GMT%2B8
+    # PostgreSQL 示例：
+    # url: jdbc:postgresql://127.0.0.1:5432/streampark?stringtype=unspecified
+```
+
+### 2.3 MySQL 初始化
+
+1. 准备数据库。`mysql-schema.sql` 自带建库语句（`utf8mb4`），无需手工 `create database`；如果权限受限，可先由 DBA 建库，再注释掉脚本头部的两行（`create database ...`、`use streampark;`）。
+
+2. **准备 JDBC 驱动（易踩坑）**。MySQL Connector/J 因许可证原因**不随发行包提供**，`lib/` 下没有 MySQL 驱动，直接启动会报：
+
+   ```
+   datasource.dialect is mysql, "com.mysql.cj.jdbc.Driver" and "com.mysql.jdbc.Driver" classes not found...
+   ```
+
+   解决：下载 `mysql-connector-j-8.x.jar` 放入 `$APP_HOME/lib/`。
+
+3. 依次执行 schema 与 data（顺序不能反）：
+
+   ```shell
+   mysql -h127.0.0.1 -P3306 -uroot -p < script/schema/mysql-schema.sql
+   mysql -h127.0.0.1 -P3306 -uroot -p streampark < script/data/mysql-data.sql
+   ```
+
+4. 修改 `conf/config.yaml`：`dialect: mysql`，填写 `url` / `username` / `password`。
+
+5. 验证：
+
+   ```sql
+   use streampark;
+   select count(*) from t_user;       -- 1（内置 admin）
+   select count(*) from t_menu;       -- 97
+   select count(*) from t_role_menu;  -- 124
+   select menu_id, perms from t_menu where menu_id in (140600,140601,140602);
+   -- 140600 menu:view / 140601 pyflink:view / 140602 pyflink:build
+   ```
+
+### 2.4 PostgreSQL 初始化
+
+PostgreSQL 脚本**不创建数据库**，且所有对象都在 `public` schema 下。
+
+1. 建库：
+
+   ```shell
+   createdb -h 127.0.0.1 -p 5432 -U postgres streampark
+   ```
+
+2. PostgreSQL 驱动已随发行包提供（`lib/postgresql-42.5.1.jar`），无需额外下载。
+
+3. 依次执行 schema 与 data：
+
+   ```shell
+   psql -h 127.0.0.1 -p 5432 -U postgres -d streampark -v ON_ERROR_STOP=1 \
+        -f script/schema/pgsql-schema.sql
+   psql -h 127.0.0.1 -p 5432 -U postgres -d streampark -v ON_ERROR_STOP=1 \
+        -f script/data/pgsql-data.sql
+   ```
+
+   `ON_ERROR_STOP=1` 建议保留：脚本出错时立即中止，避免“看起来成功、实际缺数据”。
+
+4. 修改 `conf/config.yaml`：`dialect: pgsql`，`url` 必须带 `stringtype=unspecified`：
+
+   ```yaml
+   url: jdbc:postgresql://127.0.0.1:5432/streampark?stringtype=unspecified
+   ```
+
+5. 验证：
+
+   ```sql
+   select count(*) from t_user;       -- 1
+   select count(*) from t_menu;       -- 97
+   select count(*) from t_role_menu;  -- 124
+   select count(*) from t_spark_app;  -- 1（示例作业）
+   ```
+
+> 本分支修复了 PostgreSQL 脚本的历史问题：补齐 `t_app` 与 8 张 `t_spark_*` 表、`t_flink_app.id` 缺少自增默认值、`display` 布尔值、以及 3.0 菜单树与角色映射（此前 PG 种子仍是旧菜单且没有任何 `t_role_menu` 记录）。
+
+### 2.5 初始化内容
+
+| 内容 | 说明 |
 |---|---|
-| 10000 | Console 默认 HTTP 端口（前端页面与 API 同端口） |
-| 10002 | 前端 `webapp-v2` 开发服务器端口（仅开发时使用） |
+| 表结构 | 34 张表：应用、环境、集群、构建流水线、告警、团队/角色/菜单、Spark 应用等 |
+| 内置账号 | `admin` / `streampark`（ADMIN 类型，拥有全部权限） |
+| 角色与菜单 | 角色 `developer`(100001)、`team admin`(100002)；3.0 菜单树共 97 条，角色映射 124 条 |
+| 示例作业 | 1 个 Flink SQL Demo、1 个 Spark SQL Demo |
+| PyFlink 菜单 | 140600 页面 + 140601 `pyflink:view` + 140602 `pyflink:build` |
+| 账号差异 | H2 开发种子额外包含 `test1`/`test2`/`test3` 与团队成员；MySQL/PostgreSQL 种子只有 `admin` |
 
-本机自测时 10000 被其他软件占用，容器映射改为 `18000 → 10000`，访问 `http://localhost:18000`。
+### 2.6 危险操作提示
 
-## 4. 存储布局
+- `schema` 脚本开头是 `drop table if exists`，**重复执行会清空数据**，只允许用于首次初始化或重建。
+- `data` 脚本重复执行会触发主键冲突（H2 因为 `continue-on-error=true` 会吞掉，MySQL/PG 会直接报错）。
+- 初始化顺序固定：**先 schema，后 data**。
 
-`APP_HOME` 为发行包解压目录，包含 `bin/`、`conf/config.yaml`、`lib/`、`temp/`。
+### 2.7 升级
 
-本地 workspace（`streampark.workspace.local`）：
+`script/upgrade/` 下按数据库分目录，文件名表示“从上一版本升级到该版本”：
 
-| 路径 | 内容 |
+| 数据库 | 已有序脚本 |
 |---|---|
-| `plugins/` | Flink/Spark 插件与客户端依赖 |
-| `client/` | SQL 客户端分发 jar |
-| `shims/` | 各 Flink 版本的 shim jar |
-| `uploads/` | 用户上传的 jar / `.py` 资源 |
-| `python/build/venv` | PyFlink 虚拟环境构建目录 |
-| `python/venv.zip` | 构建产物，发布前的本地归档 |
-| `workspace/<appId>/lib` | 应用级依赖 |
-| `flink/`、`spark/` | 登记后链接的引擎安装目录 |
-| `logs/pyflink/build-<id>.log` | PyFlink 构建日志 |
-| `backups/`、`savepoints/`、`jars/` | 备份、保存点、应用 jar |
+| MySQL | 1.2.3、2.0.0、2.1.0、2.1.2、2.1.3、2.2.0、2.2.3 |
+| PostgreSQL | 2.1.0、2.1.2、2.1.3、2.2.0、2.2.2、2.2.3 |
 
-远端 workspace（`streampark.workspace.remote`，YARN 场景为 HDFS）：
+规则：跨多个版本时按版本顺序逐个执行（例如 1.2.2 → 2.0.0 需要 `1.2.3.sql` + `2.0.0.sql`）。
 
-- 布局与本地一致；
-- YARN application 提交读取远端 `workspace/` 下的 jar 与 `python/venv.zip`；
-- PyFlink 构建成功后会主动把归档发布到这里（发布失败不影响构建结论）。
+本分支（3.0.0）**没有 3.0 升级脚本**（上游 3.0 尚未发布）。从 2.x 升级到本分支需要：
 
-H2 文件库位于 `datasource.h2-data-dir` 下的 `metadata.mv.db`，删除该文件即重置控制台数据。
+1. 按上面顺序执行 2.x 升级脚本；
+2. 对照 `script/schema/*-schema.sql` 手工补齐 3.0 新增的表（尤其是 PG 的 `t_app`、`t_spark_*`）；
+3. 为已有数据库补充 PyFlink 菜单与角色映射（菜单 id 140601/140602 及对应 `t_role_menu`，见 `docs/pyflink.md`）。
 
-## 5. 依赖
+---
 
-| 依赖 | 说明 |
-|---|---|
-| JDK 11+ | 编译与控制台运行；启动脚本 `bin/jvm_opts.sh` 已带 `--add-opens java.base/jdk.internal.loader=ALL-UNNAMED`、`jdk.zipfs/jdk.nio.zipfs=ALL-UNNAMED` |
-| Hadoop | YARN 提交与监控需要 `HADOOP_HOME` 或 `HADOOP_CONF_DIR`；纯本地（H2 + 本地 workspace）可不装 |
-| Flink 安装 | 支持 1.17–2.3，需要在「Flink 版本」中登记 Flink Home |
-| Python 3.8–3.11 | PyFlink 环境构建（`apache-flink` 轮子覆盖范围有限） |
-| Docker（可选） | 构建 K8s 作业镜像或本地容器化运行 |
+## 3. 配置控制台
 
-## 6. 关键配置（`conf/config.yaml`）
+### 3.1 配置项
 
 | 配置 | 说明 |
 |---|---|
 | `server.port` | 控制台端口，默认 10000 |
 | `server.session.ttl` | 登录会话有效期，如 `2h` |
-| `datasource.dialect` | `h2` / `mysql` / `pgsql` |
-| `datasource.h2-data-dir` | H2 数据目录（默认 `~/streampark/h2-data`） |
+| `datasource.dialect` | `h2` / `mysql` / `pgsql`，**必须显式设置** |
+| `datasource.h2-data-dir` | H2 数据目录；文件为 `<dir>/metadata.mv.db` |
 | `datasource.url/username/password` | MySQL/PostgreSQL 连接信息 |
-| `streampark.workspace.local` | 本地 workspace，必须在 APP_HOME 之外且可写 |
-| `streampark.workspace.remote` | 远端 workspace。写 `hdfs:///...` 时必须能解析到 HDFS 默认文件系统；无 Hadoop 配置时改为无 scheme 路径 |
+| `streampark.workspace.local` | 本地 workspace，必须存在、可读写、位于 `$APP_HOME` 之外 |
+| `streampark.workspace.remote` | 远端 workspace；`hdfs:///...` 形式要求能解析到 HDFS 默认文件系统 |
 | `streampark.hadoop-user-name` | YARN 提交使用的 HADOOP_USER_NAME |
-| `streampark.yarn.http-auth` | YARN 监控认证方式（simple / kerberos） |
+| `streampark.yarn.http-auth` | YARN 监控认证方式（`simple` / `kerberos`） |
 | `security.kerberos.*` | Kerberos 登录参数 |
+| `ldap.*` / `sso.*` | 外部认证集成 |
 
-覆盖优先级（从高到低）：JVM 系统属性 > 环境变量 > `config.yaml` > 内置默认值。
+### 3.2 配置优先级
 
-## 7. 启动方式
+- **元数据库四项**（`dialect`/`url`/`username`/`password`）只从 `conf/config.yaml` 读取；
+- 其余 Spring 绑定项（workspace、Hadoop、workspace、K8s、Maven 等）可被环境变量或 JVM 系统属性覆盖，例如 `SPRING_PROFILES_ACTIVE=pgsql`、`STREAMPARK_WORKSPACE_REMOTE=/streampark-remote`；
+- 优先级：JVM 系统属性 > 环境变量 > `config.yaml` > 内置默认值。
 
-### 7.1 发行包
+---
+
+## 4. 启动控制台
+
+### 4.1 发行包
 
 ```shell
-# Linux / macOS
-bin/startup.sh
-# 或
-bin/streampark.sh start
+tar -zxf apache-streampark-3.0.0-bin.tar.gz -C /opt
+ln -s /opt/apache-streampark-3.0.0-bin /opt/streampark
 
+# 启动前确认本地 workspace 存在
+mkdir -p /data/streampark
+# 修改 /opt/streampark/conf/config.yaml 后启动
+/opt/streampark/bin/startup.sh
 # 停止
-bin/streampark.sh stop
+/opt/streampark/bin/streampark.sh stop
 ```
 
-启动前会校验 `streampark.workspace.local` 存在且可读写。
+启动日志写入 `$APP_HOME/logs/streampark.out`。启动脚本会先校验 `streampark.workspace.local` 存在且可读写。
 
-### 7.2 Docker Compose
+### 4.2 Docker Compose
 
 ```shell
 docker compose -f docker/docker-compose.yaml up -d
 ```
 
-默认使用 `apache/streampark:latest` 镜像、H2、端口 `10000:10000`，并挂载宿主机 Docker socket 与 `~/.kube`（用于 K8s 场景）。
+默认 `apache/streampark:latest`、H2、`10000:10000`。
 
-### 7.3 本分支本地镜像（已验证）
+### 4.3 本分支本地镜像（实测）
 
 ```shell
-# 1) 打包（前端需拷入 console 的 static，或用 -Pwebapp profile 让 Maven 完成）
+# 1) 打包（含前端时先把 webapp-v2/dist 拷入 console 的 src/main/resources/static）
 ./mvnw -Pspark -pl streampark-console/streampark-console-service -am -DskipTests package
 
-# 2) 准备构建上下文（Dockerfile 期望 dist/apache-streampark*-*-bin.tar.gz）
+# 2) 构建上下文
 mkdir -p docker/dist
 cp streampark-console/streampark-console-service/target/apache-streampark-3.0.0-bin.tar.gz docker/dist/
-
-# 3) 构建镜像（若 download.docker.com 不可达，可去掉 Docker CLI 安装层）
 docker build -t streampark-local:3.0.0 -f docker/Dockerfile docker
 
-# 4) 运行（Kiri / Docker Desktop 均可）
-docker run -d --name streampark-3.0.0 \
-  -p 18000:10000 \
+# 3) 运行（宿主 18000 映射容器 10000）
+docker run -d --name streampark -p 18000:10000 \
   -e TZ=Asia/Shanghai \
-  -e DATASOURCE_DIALECT=h2 \
+  -v /path/to/config.yaml:/streampark/conf/config.yaml:ro \
   streampark-local:3.0.0
 ```
 
-H2 + 本地 workspace 场景不需要 HDFS：把 `conf/config.yaml` 的 `streampark.workspace.remote` 改成无 scheme 路径（例如 `/streampark-remote`），以只读文件挂载覆盖容器内配置即可：
+---
 
-```shell
-docker run -d --name streampark-3.0.0 -p 18000:10000 \
-  -v C:\path\config.yaml:/streampark/conf/config.yaml:ro \
-  streampark-local:3.0.0
+## 5. 部署验证
+
+数据库层（以 PostgreSQL 为例）：
+
+```sql
+select count(*) from t_user;        -- 1
+select count(*) from t_menu;        -- 97
+select count(*) from t_role_menu;   -- 124
 ```
 
-## 8. 部署检查清单
+应用层：
 
 ```shell
-# 1) 页面与静态资源
-curl -o /dev/null -w "%{http_code} %{content_type}\n" http://localhost:18000/
+# 1) 页面与静态资源（200 + text/html）
+curl -o /dev/null -w "%{http_code} %{content_type}\n" http://127.0.0.1:10000/
 
-# 2) 登录
-curl -H "Content-Type: application/json" \
+# 2) 登录（返回 token）
+curl -s -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"streampark","loginType":"PASSWORD"}' \
-  http://localhost:18000/passport/signin
+  http://127.0.0.1:10000/passport/signin
 
-# 3) 菜单（teamId 必填，查询参数而非 JSON body）
-curl -H "Authorization: <token>" \
-  -X POST "http://localhost:18000/menu/router?teamId=100000"
+# 3) 菜单（teamId 为查询参数，不是 JSON body）
+curl -s -H "Authorization: <token>" -X POST \
+  "http://127.0.0.1:10000/menu/router?teamId=100000"
 
 # 4) PyFlink 环境接口
-curl -H "Content-Type: application/json" -H "Authorization: <token>" \
+curl -s -H "Content-Type: application/json" -H "Authorization: <token>" \
   -d '{"pythonHome":"/usr","venvDirectory":".pyflink-venv","requirementsFile":"","pyflinkVersion":""}' \
-  http://localhost:18000/flink/pyflink/check
+  http://127.0.0.1:10000/flink/pyflink/check
 ```
 
-首次启动会自动执行 `db/schema-h2.sql` 与 `db/data-h2.sql`，内置账号见《功能使用说明》。
+页面验证：登录后应能看到 `Apache Flink`、`资源中心`、`设置中心 → PyFlink 环境`、`系统管理` 等菜单。
 
-## 9. 常见问题
+---
 
-| 现象 | 原因与处理 |
+## 6. 接入引擎与 PyFlink
+
+1. **Apache Flink → Flink 版本**：登记 Flink Home（1.17–2.3）。
+2. **Apache Flink → 集群管理**：按需登记 YARN / K8s Session / 远程 Standalone 集群。
+3. **设置中心 → PyFlink 环境**：校验 Python Home → 构建 venv → 确认本地/远端归档就绪。
+4. 新建作业时自动预填 `python.executable=venv.zip/venv/bin/python3`；PyFlink 仅支持 `standalone` 与 `yarn-application`。
+
+详细操作见 `docs/usage-cn.md`。
+
+---
+
+## 7. 扩容、升级与备份
+
+| 事项 | 做法 |
 |---|---|
-| 启动报 `Remote workspace uses HDFS but fs.defaultFS is 'file:///'` | 配置了 `hdfs:///` 但容器/主机没有 Hadoop 默认文件系统。提供 `core-site.xml`（`HADOOP_CONF_DIR`），或把 `streampark.workspace.remote` 改为无 scheme 路径 |
-| 端口被占用 | 本机 10000 可能被其他软件占用；修改 `server.port` 或调整端口映射 |
-| 镜像构建失败于 `download.docker.com` / tini 下载 | 容器内不需要 Docker CLI 时可去掉对应安装层；只保留 JDK、解压发行包 |
-| 设置 `JAVA_TOOL_OPTIONS` 后启动报 `requires JDK 11 or later (current: )` | JVM 会先打印 `Picked up JAVA_TOOL_OPTIONS`，打断启动脚本的版本解析；改用 `config.yaml` 覆盖配置 |
-| Windows 上 PyFlink 发布到 `file:///` 失败 | Hadoop LocalFileSystem 在 Windows 需要 `HADOOP_HOME` + winutils；生产环境为 Linux 不受影响 |
-| 前端页面 404 | 发行包未包含前端静态资源；用 `-Pwebapp` 构建，或在打包前把 `streampark-console-webapp-v2/dist` 拷入 console 的 `src/main/resources/static` |
+| 控制台扩容 | 控制台为单活，无需横向扩容；压力大时提升 CPU/内存并拆分元数据库 |
+| 版本升级 | `dev` 对齐官方，本地改动在 `integration/3.0`；升级时 fetch upstream、更新 `dev`、在整合分支解决冲突 |
+| 数据库备份 | 直接备份元数据库；H2 备份 `metadata.mv.db` |
+| workspace 备份 | 备份 `uploads/`、`jars/`、`python/venv.zip` 等关键产物 |
+| 重置 H2 | 停止控制台，删除 `metadata.mv.db` 后重启（会重新初始化并丢失数据） |
 
-## 10. 与官方 3.0 的关系
+---
 
-- `dev` 分支与 `apache/streampark:dev` 保持一致，官方升级可直接 fast-forward；
-- 本地改动集中在 `integration/3.0`（Spark 3.5+/4.x、Naive UI 前端、PyFlink）；
-- 升级流程：fetch upstream → 更新 `dev` → 在 `integration/3.0` 上 merge/rebase，冲突只在整合分支解决。
+## 8. 常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 启动报 `Remote workspace uses HDFS but fs.defaultFS is 'file:///'` | 配置了 `hdfs:///` 但没有 Hadoop 默认文件系统 | 提供 `core-site.xml`（`HADOOP_CONF_DIR`），或改为无 scheme 路径 |
+| 启动报 `... Driver ... not found` | MySQL 驱动未放入 `lib/` | 下载 `mysql-connector-j` 放入 `$APP_HOME/lib` |
+| PG 初始化报 `relation "public.t_spark_app" does not exist` | 使用了修复前的脚本 | 使用本分支的 `pgsql-schema.sql`（已补齐） |
+| PG 初始化报 `column "display" is of type boolean` | 旧版种子把布尔列写成整数 | 使用本分支的 `pgsql-data.sql`（已修正） |
+| `psql` 执行 data 报主键冲突 | 重复执行了 data 脚本 | 只对空库执行，或清库后重来 |
+| 10000 端口被占用 | 本机其他软件占用 | 修改 `server.port` 或调整端口映射 |
+| `JAVA_TOOL_OPTIONS` 后启动报 `requires JDK 11 or later (current: )` | JVM 打印 `Picked up JAVA_TOOL_OPTIONS` 打断版本解析 | 用 `config.yaml` 覆盖，不要用该变量传参 |
+| 页面 404（仅 `/passport` 可用） | 发行包未打入前端 | 用 `-Pwebapp` 构建，或把 `webapp-v2/dist` 拷入 console 的 `static` 再打包 |
+| Windows 上 `file:///` 发布失败 | Hadoop LocalFileSystem 需要 `HADOOP_HOME` + winutils | 生产环境无此问题；本地改用无 scheme 路径 |
+
+---
+
+## 9. 实测记录（2026-12-06）
+
+| 场景 | 结果 |
+|---|---|
+| H2 初始化 | 自动建表 + 种子：users=4、menus=97、role_menu=124、members=5 |
+| PostgreSQL 14（容器） | 执行 `pgsql-schema.sql` → `pgsql-data.sql` 全部成功：users=1、menus=97、role_menu=124、pyflink_menus=3、flink_app=1、spark_app=1、teams=1 |
+| PostgreSQL 启动控制台 | 启动成功、`admin` 登录成功、菜单含 `/setting/pyflink`、`/flink/pyflink/check` 返回 200 |
+| 自增 id | 空表插入 `t_flink_app`/`t_spark_app` 能生成 id（10000 起，避开种子 100000） |
+| MySQL | 脚本配对已做静态校验（schema 覆盖全部 data 目标表）；本机未装 MySQL 驱动，未做运行时验证 |
+| 控制台 UI | 页面、登录、菜单、PyFlink 校验/构建/发布/取消均通过（H2 与 PG 两种库） |
