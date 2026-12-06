@@ -19,10 +19,10 @@ FROM ubuntu:22.04
 USER root
 
 ENV LANG=C.UTF-8 \
-    JAVA_HOME=/usr/lib/jvm/jdk11
+    JAVA_HOME=/usr/lib/jvm/jdk17
 
 # Build arguments for version management
-ARG JAVA_MAJOR_VERSION=11
+ARG JAVA_MAJOR_VERSION=17
 ARG TINI_VERSION=v0.19.0
 
 # Base system setup

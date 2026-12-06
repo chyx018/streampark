@@ -1,6 +1,6 @@
 # StreamPark 部署指南
 
-本文档面向运维人员，说明本分支（`integration/3.0`，版本 3.0.0）的部署环境、元数据库初始化、控制台配置、启动、验证与升级。文末「实测记录」列出了本文中经过实际运行验证的步骤。
+本文档面向运维人员，说明本分支（`3.0.1`，版本 3.0.1-SNAPSHOT）的部署环境、元数据库初始化、控制台配置、启动、验证与升级。文末「实测记录」列出了本文中经过实际运行验证的步骤。
 
 > 阅读顺序建议：先看第 1 章确认环境，再按第 2 章初始化数据库，然后第 3、4 章配置并启动，最后按第 5 章验证。
 
@@ -58,7 +58,7 @@
 
 | 依赖 | 版本 | 必需性 | 说明 |
 |---|---|---|---|
-| JDK | 11+ | 必需 | 编译与运行；启动脚本已带 `--add-opens` 参数 |
+| JDK | 17+ | 必需 | 编译与运行；启动脚本已带 `--add-opens` 参数 |
 | Hadoop | 3.x | YARN 场景必需 | 需要 `HADOOP_HOME` 或 `HADOOP_CONF_DIR`；纯本地 H2 评估可不需要 |
 | Flink | 1.17–2.3 | 运行作业必需 | 通过 Shims 支持多版本，需在控制台登记 |
 | Spark | 3.5+ / 4.x | 可选 | 本分支支持 Spark 作业 |
@@ -69,7 +69,7 @@
 系统检查（Linux）：
 
 ```shell
-java -version                      # 确认 JDK 11+
+java -version                      # 确认 JDK 17+
 ulimit -n                          # 建议 65536
 timedatectl status                 # 与集群时间同步（Kerberos/YARN 场景必须）
 df -h /data                        # workspace 所在盘剩余空间
@@ -246,7 +246,7 @@ PostgreSQL 脚本**不创建数据库**，且所有对象都在 `public` schema 
 
 规则：跨多个版本时按版本顺序逐个执行（例如 1.2.2 → 2.0.0 需要 `1.2.3.sql` + `2.0.0.sql`）。
 
-本分支（3.0.0）**没有 3.0 升级脚本**（上游 3.0 尚未发布）。从 2.x 升级到本分支需要：
+本分支（3.0.1）**没有 3.0 升级脚本**（上游 3.0 尚未发布）。从 2.x 升级到本分支需要：
 
 1. 按上面顺序执行 2.x 升级脚本；
 2. 对照 `script/schema/*-schema.sql` 手工补齐 3.0 新增的表（尤其是 PG 的 `t_app`、`t_spark_*`）；
@@ -285,8 +285,8 @@ PostgreSQL 脚本**不创建数据库**，且所有对象都在 `public` schema 
 ### 4.1 发行包
 
 ```shell
-tar -zxf apache-streampark-3.0.0-bin.tar.gz -C /opt
-ln -s /opt/apache-streampark-3.0.0-bin /opt/streampark
+tar -zxf apache-streampark-3.0.1-SNAPSHOT-bin.tar.gz -C /opt
+ln -s /opt/apache-streampark-3.0.1-SNAPSHOT-bin /opt/streampark
 
 # 启动前确认本地 workspace 存在
 mkdir -p /data/streampark
@@ -314,14 +314,14 @@ docker compose -f docker/docker-compose.yaml up -d
 
 # 2) 构建上下文
 mkdir -p docker/dist
-cp streampark-console/streampark-console-service/target/apache-streampark-3.0.0-bin.tar.gz docker/dist/
-docker build -t streampark-local:3.0.0 -f docker/Dockerfile docker
+cp streampark-console/streampark-console-service/target/apache-streampark-3.0.1-SNAPSHOT-bin.tar.gz docker/dist/
+docker build -t streampark-local:3.0.1-SNAPSHOT -f docker/Dockerfile docker
 
 # 3) 运行（宿主 18000 映射容器 10000）
 docker run -d --name streampark -p 18000:10000 \
   -e TZ=Asia/Shanghai \
   -v /path/to/config.yaml:/streampark/conf/config.yaml:ro \
-  streampark-local:3.0.0
+  streampark-local:3.0.1-SNAPSHOT
 ```
 
 ---
@@ -459,8 +459,8 @@ SeaTunnel-Web 的 `pg` profile 会在启动时自动执行 `seatunnel_server_pg.
 ```shell
 # 1) 解压发行包（含前端）
 sudo mkdir -p /opt/streampark-install
-sudo tar -zxf apache-streampark-3.0.0-bin.tar.gz -C /opt/streampark-install
-sudo ln -sfn /opt/streampark-install/apache-streampark-3.0.0-bin /opt/streampark
+sudo tar -zxf apache-streampark-3.0.1-SNAPSHOT-bin.tar.gz -C /opt/streampark-install
+sudo ln -sfn /opt/streampark-install/apache-streampark-3.0.1-SNAPSHOT-bin /opt/streampark
 sudo chown -R dev:dev /opt/streampark-install
 
 # 2) conf/config.yaml：连接 Kiri PG 的专用库（其余保持默认）
@@ -479,7 +479,7 @@ echo '-Djava.security.properties=/opt/streampark/conf/security-egd.properties' \
   >> /opt/streampark/bin/jvm_opts.sh
 
 # 4) 启动（PostgreSQL 驱动 postgresql-42.5.1.jar 已随发行包提供）
-export JAVA_HOME=/usr/lib/jvm/java-11-openjdk
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 export SPRING_PROFILES_ACTIVE=pgsql
 cd /opt/streampark && bin/startup.sh
 ```

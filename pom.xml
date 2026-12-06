@@ -83,8 +83,8 @@
     </issueManagement>
 
     <properties>
-        <revision>3.0.0</revision>
-        <project.build.jdk>11</project.build.jdk>
+        <revision>3.0.1-SNAPSHOT</revision>
+        <project.build.jdk>17</project.build.jdk>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 

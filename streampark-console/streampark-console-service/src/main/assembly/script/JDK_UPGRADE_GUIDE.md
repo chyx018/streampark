@@ -1,16 +1,16 @@
 # StreamPark JDK Upgrade Guide
 
-StreamPark 3.0 requires **JDK 11 or later** to run the Console process.
+StreamPark 3.0.1 requires **JDK 17 or later** to run the Console process.
 
 ## Console JDK vs Job JDK
 
 | Component | JDK requirement | Configuration |
 |-----------|-----------------|---------------|
-| StreamPark Console | **JDK 11+** | `JAVA_HOME` in `streampark-env.sh` or system environment |
+| StreamPark Console | **JDK 17+** | `JAVA_HOME` in `streampark-env.sh` or system environment |
 | Flink jobs | Depends on Flink version | `$FLINK_HOME/conf/flink-env.sh` → `JAVA_HOME` |
 | Spark jobs | Depends on Spark version | `$SPARK_HOME/conf/spark-env.sh` → `JAVA_HOME` |
 
-Upgrading the Console to JDK 11 **does not require** upgrading Flink/Spark cluster JDK at the same time.
+Upgrading the Console to JDK 17 **does not require** upgrading Flink/Spark cluster JDK at the same time.
 
 ## Compatibility Matrix
 
@@ -24,10 +24,10 @@ Upgrading the Console to JDK 11 **does not require** upgrading Flink/Spark clust
 
 ### 1. Standalone deployment
 
-1. Install JDK 11 (e.g. OpenJDK 11, Amazon Corretto 11).
+1. Install JDK 17 (e.g. Eclipse Temurin 17, Amazon Corretto 17).
 2. Set `JAVA_HOME` in `conf/streampark-env.sh`:
    ```bash
-   export JAVA_HOME=/path/to/jdk-11
+   export JAVA_HOME=/path/to/jdk-17
    ```
 3. Restart Console:
    ```bash
@@ -36,12 +36,12 @@ Upgrading the Console to JDK 11 **does not require** upgrading Flink/Spark clust
 4. Verify:
    ```bash
    ./bin/streampark.sh status
-   java -version   # should show 11+
+   java -version   # should show 17+
    ```
 
 ### 2. Docker deployment
 
-Official StreamPark Docker images from 3.0 onward use JDK 11 internally. Pull the latest image:
+Official StreamPark Docker images from 3.0.1 onward use JDK 17 internally. Pull the latest image:
 
 ```bash
 docker pull apache/streampark:latest
@@ -49,10 +49,10 @@ docker pull apache/streampark:latest
 
 ### 3. Build from source
 
-JDK 11+ is required to build StreamPark 3.0:
+JDK 17+ is required to build StreamPark 3.0.1:
 
 ```bash
-export JAVA_HOME=/path/to/jdk-11
+export JAVA_HOME=/path/to/jdk-17
 ./build.sh
 ```
 
@@ -71,10 +71,10 @@ These are required for dynamic classpath loading (Flink shims, user JARs). Do no
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `StreamPark requires JDK 11 or later` on start | Console running on JDK 8 | Upgrade `JAVA_HOME` to JDK 11+ |
+| `StreamPark requires JDK 17 or later` on start | Console running on JDK 8/11 | Upgrade `JAVA_HOME` to JDK 17+ |
 | `NoSuchFieldException: ucp` | Missing `--add-opens` | Ensure `jvm_opts.sh` is not overridden incorrectly |
 | `javax.annotation.PostConstruct` not found | Missing annotation API | Use StreamPark 3.0+ distribution (includes dependency) |
-| Hadoop/YARN connection issues on JDK 11 | Jersey classpath | Verify Hadoop 3.3.x; check Hadoop client compatibility |
+| Hadoop/YARN connection issues on JDK 17 | Jersey classpath | Verify Hadoop 3.3.x; check Hadoop client compatibility |
 
 ## Related Issues
 

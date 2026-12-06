@@ -1,6 +1,6 @@
 {
   "name": "streampark-webapp",
-  "version": "3.0.0",
+  "version": "3.0.1-SNAPSHOT",
   "author": {
     "name": "streampark",
     "url": "https://streampark.apache.org"
