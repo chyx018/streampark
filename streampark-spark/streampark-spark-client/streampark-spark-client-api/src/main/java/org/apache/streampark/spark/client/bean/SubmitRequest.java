@@ -20,7 +20,7 @@ package org.apache.streampark.spark.client.bean;
 import org.apache.streampark.common.conf.ConfigKeys;
 import org.apache.streampark.common.conf.SparkVersion;
 import org.apache.streampark.common.conf.Workspace;
-import org.apache.streampark.common.constants.Constants;
+import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.common.enums.ApplicationType;
 import org.apache.streampark.common.enums.SparkDeployMode;
 import org.apache.streampark.common.enums.SparkJobType;

@@ -16,7 +16,7 @@
  */
 
 package org.apache.streampark.flink.connector.clickhouse.conf;
-import org.apache.streampark.common.constants.Constants;
+import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.flink.connector.conf.ThresholdConf;
 import java.util.Base64; import java.util.List; import java.util.Properties;
 import java.util.concurrent.ThreadLocalRandom;

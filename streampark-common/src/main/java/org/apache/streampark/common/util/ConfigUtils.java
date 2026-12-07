@@ -18,7 +18,7 @@
 package org.apache.streampark.common.util;
 
 import org.apache.streampark.common.conf.ConfigKeys;
-import org.apache.streampark.common.constants.Constants;
+import org.apache.streampark.common.configuration.Constants;
 
 import java.util.HashMap;
 import java.util.Map;

@@ -19,7 +19,7 @@ package org.apache.streampark.spark.client.proxy;
 
 import org.apache.streampark.common.conf.ConfigKeys;
 import org.apache.streampark.common.conf.SparkVersion;
-import org.apache.streampark.common.constants.Constants;
+import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.common.util.ChildFirstClassLoader;
 import org.apache.streampark.common.util.ClassLoaderObjectInputStream;
 import org.apache.streampark.common.util.ClassLoaderUtils;
