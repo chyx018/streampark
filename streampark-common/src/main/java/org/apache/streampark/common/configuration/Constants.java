@@ -59,4 +59,25 @@ public final class Constants {
     /** Python executable path inside the packaged virtual environment. */
     public static final String PYTHON_EXECUTABLE = "venv.zip/venv/bin/python3";
 
+    /** Empty string literal. */
+    public static final String EMPTY_STRING = "";
+
+    /** Statement separator used when joining SQL fragments. */
+    public static final String SEMICOLON = ";";
+
+    /** Git metadata directory name. */
+    public static final String DOT_GIT = ".git";
+
+    /** Git reference namespace prefix. */
+    public static final String R_REFS = "refs/";
+
+    /** Git branch reference prefix. */
+    public static final String R_HEADS = "refs/heads/";
+
+    /** Git tag reference prefix. */
+    public static final String R_TAGS = "refs/tags/";
+
+    /** Identifier used for generated MyBatis-Plus result maps. */
+    public static final String MYBATIS_PLUS = "mybatis-plus";
+
 }

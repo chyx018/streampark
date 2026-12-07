@@ -17,7 +17,7 @@
 
 package org.apache.streampark.flink.connector.failover;
 
-import org.apache.streampark.common.constants.Constants;
+import org.apache.streampark.common.configuration.Constants;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
