@@ -50,10 +50,10 @@ public final class PyFlinkEnvUtils {
 
     /** Build the command list that creates a PyFlink virtual environment and installs dependencies. */
     public static List<String> buildVenvCommands(
-                                                  String pythonExecutable,
-                                                  String venvDirectory,
-                                                  String requirementsFile,
-                                                  String pyFlinkVersion) {
+                                                 String pythonExecutable,
+                                                 String venvDirectory,
+                                                 String requirementsFile,
+                                                 String pyFlinkVersion) {
         List<List<String>> argv = buildVenvArgv(
             pythonExecutable, venvDirectory, requirementsFile, pyFlinkVersion);
         List<String> commands = new ArrayList<>(argv.size());
@@ -75,10 +75,10 @@ public final class PyFlinkEnvUtils {
      * directly so that configured paths and versions never reach a shell parser.
      */
     public static List<List<String>> buildVenvArgv(
-                                                    String pythonExecutable,
-                                                    String venvDirectory,
-                                                    String requirementsFile,
-                                                    String pyFlinkVersion) {
+                                                   String pythonExecutable,
+                                                   String venvDirectory,
+                                                   String requirementsFile,
+                                                   String pyFlinkVersion) {
         List<List<String>> commands = new ArrayList<>();
         commands.add(List.of(pythonExecutable, "-m", "venv", venvDirectory));
         String venvPython = venvPythonExecutable(venvDirectory);

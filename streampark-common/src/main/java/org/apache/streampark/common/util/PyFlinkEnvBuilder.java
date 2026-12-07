@@ -44,21 +44,21 @@ public final class PyFlinkEnvBuilder {
      * environment as {@code venv.zip} under the configured workspace.
      */
     public static BuildResult build(
-                                     String pythonHome,
-                                     String requirementsFile,
-                                     String pyFlinkVersion,
-                                     Path buildRoot) throws IOException, InterruptedException {
+                                    String pythonHome,
+                                    String requirementsFile,
+                                    String pyFlinkVersion,
+                                    Path buildRoot) throws IOException, InterruptedException {
         return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot,
             java.nio.file.Paths.get(Workspace.LOCAL.pythonVenv), null);
     }
 
     /** Build with an explicit archive target, primarily for tests and custom deployments. */
     public static BuildResult build(
-                                     String pythonHome,
-                                     String requirementsFile,
-                                     String pyFlinkVersion,
-                                     Path buildRoot,
-                                     Path archive) throws IOException, InterruptedException {
+                                    String pythonHome,
+                                    String requirementsFile,
+                                    String pyFlinkVersion,
+                                    Path buildRoot,
+                                    Path archive) throws IOException, InterruptedException {
         return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot, archive, null);
     }
 
@@ -67,12 +67,12 @@ public final class PyFlinkEnvBuilder {
      * virtual environment build.
      */
     public static BuildResult build(
-                                     String pythonHome,
-                                     String requirementsFile,
-                                     String pyFlinkVersion,
-                                     Path buildRoot,
-                                     Path archive,
-                                     Consumer<String> onOutput) throws IOException, InterruptedException {
+                                    String pythonHome,
+                                    String requirementsFile,
+                                    String pyFlinkVersion,
+                                    Path buildRoot,
+                                    Path archive,
+                                    Consumer<String> onOutput) throws IOException, InterruptedException {
         return build(pythonHome, requirementsFile, pyFlinkVersion, buildRoot, archive, onOutput, null);
     }
 
@@ -81,13 +81,13 @@ public final class PyFlinkEnvBuilder {
      * the running command and reports the build as unsuccessful.
      */
     public static BuildResult build(
-                                     String pythonHome,
-                                     String requirementsFile,
-                                     String pyFlinkVersion,
-                                     Path buildRoot,
-                                     Path archive,
-                                     Consumer<String> onOutput,
-                                     BuildHandle handle) throws IOException, InterruptedException {
+                                    String pythonHome,
+                                    String requirementsFile,
+                                    String pyFlinkVersion,
+                                    Path buildRoot,
+                                    Path archive,
+                                    Consumer<String> onOutput,
+                                    BuildHandle handle) throws IOException, InterruptedException {
         if (!PyFlinkEnvUtils.isValidPythonHome(pythonHome)) {
             throw new IllegalArgumentException("Invalid Python home: " + pythonHome);
         }
@@ -215,8 +215,9 @@ public final class PyFlinkEnvBuilder {
     }
 
     private static void drain(Process process, StringBuilder output, Consumer<String> onOutput) {
-        try (BufferedReader reader =
-                 new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+        try (
+            BufferedReader reader =
+                new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 synchronized (output) {
