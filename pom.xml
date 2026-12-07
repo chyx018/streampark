@@ -813,6 +813,7 @@
                             <exclude>**/META-INF/**</exclude>
 
                             <exclude>.mvn/**</exclude>
+                            <exclude>.m2-repo/**</exclude>
                             <exclude>compiler/**</exclude>
                             <exclude>dist-material/**</exclude>
                             <exclude>docker/**</exclude>
