@@ -26,6 +26,7 @@ import org.apache.streampark.console.core.request.flink.PyFlinkCheckRequest;
 import org.apache.streampark.console.core.task.PyFlinkVenvBuildManager;
 
 import org.apache.shiro.authz.annotation.RequiresPermissions;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -99,7 +100,7 @@ public class PyFlinkController {
     @PostMapping("build")
     @RequiresPermissions("pyflink:build")
     public RestResponseBody<PyFlinkVenvBuildManager.BuildStatus> build(
-                                                                      @RequestBody PyFlinkBuildRequest request) {
+                                                                       @RequestBody PyFlinkBuildRequest request) {
         return RestResponseBody.success(buildManager.start(request));
     }
 

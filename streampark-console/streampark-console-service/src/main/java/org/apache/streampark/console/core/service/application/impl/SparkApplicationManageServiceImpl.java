@@ -22,7 +22,6 @@ import org.apache.streampark.common.configuration.Workspace;
 import org.apache.streampark.common.enums.SparkDeployMode;
 import org.apache.streampark.common.fs.HdfsOperator;
 import org.apache.streampark.common.util.DeflaterUtils;
-import org.apache.streampark.common.util.FileUtils;
 import org.apache.streampark.console.base.domain.RestRequest;
 import org.apache.streampark.console.base.exception.ApiAlertException;
 import org.apache.streampark.console.base.mybatis.pager.MybatisPager;

@@ -49,8 +49,9 @@ public final class PyFlinkPackagingUtils {
         // The submission path only checks that the archive exists, so a half-written zip must never
         // become the published artifact.
         Path temporary = Files.createTempFile(parent, absoluteArchive.getFileName() + ".", ".tmp");
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(temporary));
-             java.util.stream.Stream<Path> paths = Files.walk(sourceDirectory)) {
+        try (
+            ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(temporary));
+            java.util.stream.Stream<Path> paths = Files.walk(sourceDirectory)) {
             paths.filter(Files::isRegularFile)
                 .filter(path -> {
                     Path absolute = path.toAbsolutePath();
