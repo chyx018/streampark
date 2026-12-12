@@ -132,6 +132,23 @@ public final class PyFlinkEnvBuilder {
         return handle != null && handle.isCancelled();
     }
 
+    /**
+     * Kill the command and any children it spawned (pip may fork compilers/installers that would
+     * otherwise outlive the build). Uses the standard ProcessHandle tree, so it works on both
+     * Windows and Linux without shelling out to taskkill/pkill.
+     */
+    private static void killProcess(Process process, BuildHandle handle) {
+        if (handle != null) {
+            handle.cancel();
+        }
+        try {
+            process.descendants().forEach(child -> child.destroyForcibly());
+        } catch (Throwable ignored) {
+            // Best effort: the direct child is still terminated below.
+        }
+        process.destroyForcibly();
+    }
+
     private static BuildResult cancelled(List<String> logs) {
         logs.add("Build cancelled");
         return new BuildResult(false, null, logs);
@@ -187,12 +204,12 @@ public final class PyFlinkEnvBuilder {
                 finished = process.waitFor(500, TimeUnit.MILLISECONDS);
                 if (isCancelled(handle)) {
                     cancelled = true;
-                    process.destroyForcibly();
+                    killProcess(process, handle);
                     break;
                 }
                 if (System.nanoTime() > deadline) {
                     timedOut = true;
-                    process.destroyForcibly();
+                    killProcess(process, handle);
                     break;
                 }
             }
@@ -237,13 +254,23 @@ public final class PyFlinkEnvBuilder {
 
         private volatile Process process;
 
-        /** Request cancellation and kill the command that is currently running. */
+        /** Request cancellation and kill the command (and its children) that is currently running. */
         public void cancel() {
             cancelled = true;
             Process running = process;
             if (running != null) {
-                running.destroyForcibly();
+                destroyTree(running);
             }
+        }
+
+        /** Terminate a process together with every descendant it spawned. */
+        private static void destroyTree(Process process) {
+            try {
+                process.descendants().forEach(child -> child.destroyForcibly());
+            } catch (Throwable ignored) {
+                // Best effort: always terminate the direct child below.
+            }
+            process.destroyForcibly();
         }
 
         public boolean isCancelled() {
@@ -253,7 +280,7 @@ public final class PyFlinkEnvBuilder {
         void attach(Process running) {
             process = running;
             if (cancelled) {
-                running.destroyForcibly();
+                destroyTree(running);
             }
         }
 

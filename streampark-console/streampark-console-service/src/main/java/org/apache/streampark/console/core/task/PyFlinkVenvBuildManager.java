@@ -66,27 +66,38 @@ public class PyFlinkVenvBuildManager {
 
     private final AtomicReference<BuildStatus> latest = new AtomicReference<>();
 
-    private volatile PyFlinkEnvBuilder.BuildHandle activeHandle;
+    private final AtomicReference<PyFlinkEnvBuilder.BuildHandle> activeHandle = new AtomicReference<>();
 
     /**
      * Queue a build of {@code Workspace.LOCAL.pythonVenv}. Concurrent builds are rejected because
      * every build publishes the same archive that running submissions read from.
      */
     public synchronized BuildStatus start(PyFlinkBuildRequest request) {
+        validateRequest(request);
         BuildStatus previous = latest.get();
         AssertUtils.state(previous == null || !previous.isRunning(),
             "A PyFlink venv build is already running, wait until it finishes");
         BuildStatus status = new BuildStatus(sequence.incrementAndGet());
         status.attachLogFile(logFileFor(status.getId()));
+        // Register the handle before submitting the task so a cancel() immediately after start()
+        // can never see a null handle and silently return false while the build keeps running.
+        PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
+        activeHandle.set(handle);
         latest.set(status);
-        executor.execute(() -> doBuild(status, request));
+        try {
+            executor.execute(() -> doBuild(status, request, handle));
+        } catch (RuntimeException e) {
+            activeHandle.compareAndSet(handle, null);
+            status.complete(false);
+            throw e;
+        }
         return status;
     }
 
     /** Cancel the running build, if any. Returns whether a build was actually running. */
     public synchronized boolean cancel() {
         BuildStatus running = latest.get();
-        PyFlinkEnvBuilder.BuildHandle handle = activeHandle;
+        PyFlinkEnvBuilder.BuildHandle handle = activeHandle.get();
         if (running == null || !running.isRunning() || handle == null || handle.isCancelled()) {
             return false;
         }
@@ -100,9 +111,8 @@ public class PyFlinkVenvBuildManager {
         return latest.get();
     }
 
-    private void doBuild(BuildStatus status, PyFlinkBuildRequest request) {
-        PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
-        activeHandle = handle;
+    private void doBuild(BuildStatus status, PyFlinkBuildRequest request,
+                         PyFlinkEnvBuilder.BuildHandle handle) {
         try {
             PyFlinkEnvBuilder.BuildResult result = PyFlinkEnvBuilder.build(
                 request.getPythonHome(),
@@ -130,7 +140,8 @@ public class PyFlinkVenvBuildManager {
             status.append("Build failed: " + t);
             status.complete(false);
         } finally {
-            activeHandle = null;
+            // Only clear our own handle; a queued rebuild may have replaced it already.
+            activeHandle.compareAndSet(handle, null);
             status.closeLogFile();
         }
     }
@@ -147,13 +158,36 @@ public class PyFlinkVenvBuildManager {
         try {
             if (remote.startsWith("file:")) {
                 // A file:// remote workspace is a local directory; Hadoop would mis-prefix the
-                // already qualified URI with the default file system.
+                // already qualified URI with the default file system. Write to a temp file in the
+                // same directory and atomically replace the target so readers never observe a
+                // partially written archive.
                 Path target = Paths.get(URI.create(remote));
                 Files.createDirectories(target.getParent());
-                Files.copy(localArchive, target, StandardCopyOption.REPLACE_EXISTING);
+                Path temp = Files.createTempFile(target.getParent(), "venv-", ".zip.tmp");
+                try {
+                    Files.copy(localArchive, temp, StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                        log.debug("ATOMIC_MOVE unsupported for {}, falling back to replace", target, e);
+                        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
             } else {
-                FsOperator.hdfs().mkdirsIfNotExists(Workspace.REMOTE.python);
-                FsOperator.hdfs().upload(localArchive.toString(), remote, false, true);
+                // HDFS rename is atomic within a filesystem. Upload to a temp object first, then
+                // remove the old archive and rename so a reader sees either the old complete zip
+                // or the new complete zip, never a half-written one.
+                FsOperator hdfs = FsOperator.hdfs();
+                hdfs.mkdirsIfNotExists(Workspace.REMOTE.python);
+                String temp = remote + ".tmp";
+                hdfs.upload(localArchive.toString(), temp, false, true);
+                if (hdfs.exists(remote)) {
+                    hdfs.delete(remote);
+                }
+                hdfs.move(temp, remote);
             }
             status.published(remote);
             status.append("Archive published: " + remote);
@@ -162,6 +196,98 @@ public class PyFlinkVenvBuildManager {
             status.publishFailed(String.valueOf(t.getMessage()));
             status.append("Publishing failed: " + t.getMessage()
                 + " (deployments that read the remote workspace need the archive there)");
+        }
+    }
+
+    /**
+     * Reject paths that would let a {@code pyflink:build} user execute an arbitrary binary, read an
+     * arbitrary file through pip errors, or write a venv to an arbitrary directory. Paths are
+     * resolved to their real location (symlinks included) and checked against the workspace roots
+     * before any command is built.
+     */
+    private static void validateRequest(PyFlinkBuildRequest request) {
+        Path workspaceRoot = realRoot(Workspace.LOCAL.root, "workspace root");
+        Path pythonRoot = realRoot(Workspace.LOCAL.python, "python workspace root");
+
+        validatePythonHome(request.getPythonHome());
+        validateInside("requirementsFile", request.getRequirementsFile(), workspaceRoot, true);
+        validateBuildDirectory(request.getBuildDirectory(), pythonRoot);
+    }
+
+    /** The interpreter must really exist and live under the declared python home. */
+    private static void validatePythonHome(String pythonHome) {
+        if (pythonHome == null || pythonHome.trim().isEmpty()) {
+            throw new IllegalArgumentException("pythonHome must not be blank");
+        }
+        String home = pythonHome.trim();
+        if (home.contains("..")) {
+            throw new IllegalArgumentException("invalid pythonHome: " + home);
+        }
+        Path homeReal;
+        try {
+            homeReal = Paths.get(home).toRealPath();
+        } catch (Exception e) {
+            throw new IllegalArgumentException("pythonHome does not exist: " + home);
+        }
+        if (!Files.isDirectory(homeReal)) {
+            throw new IllegalArgumentException("pythonHome is not a directory: " + home);
+        }
+        Path executable = Paths.get(PyFlinkEnvUtils.resolvePythonExecutable(home));
+        Path executableReal;
+        try {
+            executableReal = executable.toRealPath();
+        } catch (Exception e) {
+            throw new IllegalArgumentException(
+                "No usable python interpreter under pythonHome: " + home);
+        }
+        if (!Files.isExecutable(executableReal) || !executableReal.startsWith(homeReal)) {
+            throw new IllegalArgumentException(
+                "python interpreter must be an executable inside pythonHome: " + home);
+        }
+    }
+
+    /** A user supplied file must exist and stay under {@code allowedRoot}. */
+    private static void validateInside(String name, String value, Path allowedRoot, boolean mustExist) {
+        if (value == null || value.trim().isEmpty()) {
+            return;
+        }
+        String trimmed = value.trim();
+        if (trimmed.contains("..")) {
+            throw new IllegalArgumentException("invalid " + name + ": " + trimmed);
+        }
+        try {
+            Path real = Paths.get(trimmed).toRealPath();
+            if (!real.startsWith(allowedRoot)) {
+                throw new IllegalArgumentException(name + " must be inside " + allowedRoot);
+            }
+            if (mustExist && !Files.isRegularFile(real)) {
+                throw new IllegalArgumentException(name + " is not a regular file: " + trimmed);
+            }
+        } catch (java.io.IOException e) {
+            if (mustExist) {
+                throw new IllegalArgumentException(name + " does not exist: " + trimmed);
+            }
+            // For non-mandatory paths, fall back to a normalized absolute path check.
+            Path normalized = Paths.get(trimmed).toAbsolutePath().normalize();
+            if (!normalized.startsWith(allowedRoot)) {
+                throw new IllegalArgumentException(name + " must be inside " + allowedRoot);
+            }
+        }
+    }
+
+    private static void validateBuildDirectory(String buildDirectory, Path pythonRoot) {
+        if (buildDirectory == null || buildDirectory.trim().isEmpty()) {
+            return;
+        }
+        validateInside("buildDirectory", buildDirectory, pythonRoot, false);
+    }
+
+    private static Path realRoot(String path, String description) {
+        try {
+            return Paths.get(path).toAbsolutePath().normalize().toRealPath();
+        } catch (Exception e) {
+            // The root may not exist yet on a fresh install; fall back to the normalized path.
+            return Paths.get(path).toAbsolutePath().normalize();
         }
     }
 
