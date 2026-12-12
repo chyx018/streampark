@@ -19,10 +19,10 @@ package org.apache.streampark.flink.connector.clickhouse.internal;
 import org.apache.streampark.flink.connector.clickhouse.conf.ClickHouseHttpConfig;
 import org.apache.streampark.flink.connector.failover.FailoverWriter;
 import org.apache.streampark.flink.connector.failover.SinkRequest;
-import org.asynchttpclient.*;
+import org.asynchttpclient.AsyncHttpClient; import org.asynchttpclient.BoundRequestBuilder; import org.asynchttpclient.ListenableFuture; import org.asynchttpclient.Response;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
-import java.util.List; import java.util.concurrent.*;
+import java.util.List; import java.util.concurrent.BlockingQueue; import java.util.concurrent.ExecutorService; import java.util.concurrent.TimeUnit;
 public class ClickHouseWriterTask implements Runnable, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(ClickHouseWriterTask.class);
     private final int id; private final ClickHouseHttpConfig clickHouseConf;

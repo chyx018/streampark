@@ -22,7 +22,7 @@ import org.apache.streampark.flink.connector.sink.Sink;
 import org.apache.streampark.flink.core.scala.StreamingContext;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.DataStreamSink;
-import org.apache.http.client.methods.*;
+import org.apache.http.client.methods.HttpGet; import org.apache.http.client.methods.HttpPost; import org.apache.http.client.methods.HttpPut; import org.apache.http.client.methods.HttpPatch; import org.apache.http.client.methods.HttpDelete;
 import java.util.HashMap; import java.util.Map; import java.util.Properties;
 public class HttpSink implements Sink {
     private final StreamingContext ctx; private final Properties property;

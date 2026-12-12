@@ -37,11 +37,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Console endpoints for the first-class PyFlink lifecycle. */
+/**
+ * Console endpoints for the first-class PyFlink lifecycle.
+ *
+ * <p>These endpoints use Shiro's {@code @RequiresPermissions} rather than the project's custom
+ * {@code @Permission}. That is intentional: the managed PyFlink venv is a single instance-level
+ * resource shared by all teams (one archive at {@code Workspace.LOCAL.pythonVenv}), so there is no
+ * per-app or per-team id to resolve for {@code @Permission(app/team=...)}. Access is gated purely by
+ * the {@code pyflink:view} / {@code pyflink:build} permissions, which are enforced by Shiro.
+ */
 @Validated
 @RestController
 @RequestMapping("flink/pyflink")
@@ -67,7 +76,7 @@ public class PyFlinkController {
         result.put("venvDirectory", venvDirectory);
         result.put("requirementsFile", requirementsFile);
         result.put("requirementsFilePresent",
-            requirementsFile.isEmpty() || Files.isRegularFile(Paths.get(requirementsFile)));
+            requirementsFile.isEmpty() || isRequirementsFileInWorkspace(requirementsFile));
         result.put("submittedPythonExecutable", PyFlinkEnvUtils.submittedPythonExecutable());
         result.put("localArchive", Workspace.LOCAL.pythonVenv);
         result.put("localArchivePresent", FsOperator.lfs().exists(Workspace.LOCAL.pythonVenv));
@@ -81,6 +90,23 @@ public class PyFlinkController {
                 request.getRequirementsFile(),
                 request.getPyflinkVersion()));
         return RestResponseBody.success(result);
+    }
+
+    /**
+     * Only report requirements files that live inside the local workspace, so the preview endpoint
+     * cannot be used to probe arbitrary files on the console host. Mirrors the build-side check.
+     */
+    private boolean isRequirementsFileInWorkspace(String requirementsFile) {
+        try {
+            if (requirementsFile.contains("..")) {
+                return false;
+            }
+            Path root = Paths.get(Workspace.LOCAL.root).toAbsolutePath().normalize().toRealPath();
+            Path file = Paths.get(requirementsFile).toRealPath();
+            return file.startsWith(root) && Files.isRegularFile(file);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Whether the archive YARN submissions read from is already published. */

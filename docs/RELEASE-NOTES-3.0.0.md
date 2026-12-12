@@ -7,7 +7,7 @@
 | 发布分支 | `branch-3.0` |
 | 基线 | `apache/streampark` `dev` @ `b61391478`（2026-12-02），本分支领先 87 个提交 |
 | 运行时 | JDK 11+（构建与实测使用 Corretto 11.0.22） |
-| 引擎 | Flink 1.18 / 1.19 / 1.20 / 2.0 / 2.1 / 2.2 / 2.3；Spark 3.5+ 与 4.x |
+| 引擎 | Flink 1.17 / 1.18 / 1.19 / 1.20 / 2.0 / 2.1 / 2.2 / 2.3；Spark 3.5+ 与 4.x |
 | 元数据库 | H2（默认免安装）、MySQL 8、PostgreSQL 14+ |
 | 控制台 | Spring Boot + Undertow，内置 Naive UI 版前端（`streampark-console-webapp-v2`） |
 

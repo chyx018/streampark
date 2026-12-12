@@ -23,7 +23,7 @@ import org.apache.streampark.flink.connector.failover.SinkWriter;
 import org.asynchttpclient.AsyncHttpClient; import org.asynchttpclient.DefaultAsyncHttpClientConfig; import org.asynchttpclient.Dsl;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import java.util.ArrayList; import java.util.List;
-import java.util.concurrent.*;
+import java.util.concurrent.ExecutorService; import java.util.concurrent.ThreadFactory; import java.util.concurrent.BlockingQueue; import java.util.concurrent.LinkedBlockingQueue; import java.util.concurrent.ThreadPoolExecutor; import java.util.concurrent.TimeUnit; import java.util.concurrent.Executors;
 public class ClickHouseSinkWriter implements SinkWriter {
     private static final Logger LOG = LoggerFactory.getLogger(ClickHouseSinkWriter.class);
     private final ClickHouseHttpConfig clickHouseConfig;

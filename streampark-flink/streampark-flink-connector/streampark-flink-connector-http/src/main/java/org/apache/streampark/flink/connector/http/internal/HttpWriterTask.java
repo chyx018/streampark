@@ -20,11 +20,11 @@ import org.apache.streampark.common.util.JsonUtils;
 import org.apache.streampark.flink.connector.conf.ThresholdConf;
 import org.apache.streampark.flink.connector.failover.FailoverWriter;
 import org.apache.streampark.flink.connector.failover.SinkRequest;
-import org.apache.http.client.methods.*;
-import org.asynchttpclient.*;
+import org.apache.http.client.methods.HttpGet; import org.apache.http.client.methods.HttpPost; import org.apache.http.client.methods.HttpPut; import org.apache.http.client.methods.HttpPatch; import org.apache.http.client.methods.HttpDelete; import org.apache.http.client.methods.HttpOptions; import org.apache.http.client.methods.HttpTrace;
+import org.asynchttpclient.AsyncHttpClient; import org.asynchttpclient.BoundRequestBuilder; import org.asynchttpclient.ListenableFuture; import org.asynchttpclient.Response; import org.asynchttpclient.Request;
 import io.netty.handler.codec.http.HttpHeaders;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
-import java.util.*; import java.util.concurrent.*;
+import java.util.List; import java.util.Arrays; import java.util.Map; import java.util.Collections; import java.util.HashMap; import java.util.ArrayList; import java.util.concurrent.BlockingQueue; import java.util.concurrent.ExecutorService; import java.util.concurrent.TimeUnit;
 public class HttpWriterTask implements Runnable, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(HttpWriterTask.class);
     private static final List<String> HTTP_METHODS = Arrays.asList(
