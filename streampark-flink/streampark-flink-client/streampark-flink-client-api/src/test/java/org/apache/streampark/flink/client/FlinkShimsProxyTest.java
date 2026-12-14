@@ -23,6 +23,7 @@ import org.apache.streampark.common.core.FlinkVersion;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -74,7 +75,7 @@ class FlinkShimsProxyTest {
                     new FlinkVersion(flinkHome.toString()),
                     loader -> ((URLClassLoader) loader).getURLs());
 
-            assertThat(Arrays.stream(urls).map(url -> Path.of(url.getPath()).getFileName().toString()))
+            assertThat(Arrays.stream(urls).map(url -> new File(url.getPath()).getName()))
                 .contains(
                     "flink-dist-1.19.99.jar",
                     "flink-table-api-1.19.99.jar",
