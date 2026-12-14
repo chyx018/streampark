@@ -16,6 +16,27 @@
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
 |P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
 
+## 2026-12-14（续做：P2-02/P2-03 落地、P2-01 HDFS 真实验证、copyHdfs 缺陷修复）
+
+- **环境与构建**：JDK 17（`G:\Apps\jdk-17\jdk-17.0.21.1+2`）、Maven 3.8.4（wrapper 发行版）、本地仓库 `G:\code\streampark\.m2-repo`。Maven Central 直连只有几十 kB/s，改用阿里云镜像（仅本次会话的 settings 文件，未改动用户 `settings.xml`）。全量后端构建 33 模块 BUILD SUCCESS；前端用仓库内 node v20.19.0 + pnpm 10.33.0 离线重建成功。
+- **P2-02 PyFlink 构建隔离与依赖锁**（代码 + 单测）：
+  - 新增 `PyFlinkProcessRunner`：构建子进程使用隔离环境（独立 HOME、PIP_CACHE_DIR、`PYTHONNOUSERSITE=1`，剔除 `PYTHONHOME/PYTHONPATH/VIRTUAL_ENV`），取消时终止整棵进程树，超时同样终止；pip 安装补 `--disable-pip-version-check --no-input`。
+  - 新增 `VenvDependencyLock`：构建结束执行 `pip freeze --all` 生成 `requirements.lock`，写入构建目录，并随归档一起发布到本地/HDFS 工作区。
+  - 新增 `VenvArchivePublisher`：本地归档的原子替换、历史快照与保留期清理，从 console 管理器中抽出以便单测。
+  - 取消/重启/恢复测试：取消后无归档产出、取消后重建成功、发布失败时旧归档保持可用（`PyFlinkProcessRunnerTest` 5 项、`PyFlinkEnvBuilderTest` 3 项、`VenvDependencyLockTest` 4 项、`VenvArchivePublisherTest` 3 项，共 15 项通过；venv 构建用本机 Python 3.13 实跑）。
+- **P2-03 运行监测**（代码 + 单测）：新增 `ConsoleMetrics`（提交延迟、成功/失败计数、venv 构建队列与耗时、连接池 gauge）与 `MetricsReportTask`（定时把指标写入日志，不引入 Redis/Kafka/注册中心）；`FlinkApplicationActionServiceImpl.start` 与 `PyFlinkVenvBuildManager` 接入埋点。`ConsoleMetricsTest` 4 项通过。
+- **P2-01 HDFS 真实验证**（补上一轮未验项）：
+  - 在 `sp-console` 容器（host 网络，与 console 部署同网络）内用项目自身 `HdfsUtils` 对真实 HDFS 3.4.3 执行「上传 → 原子替换 → 历史快照 → 二次发布 → 回滚」，六项校验全部通过。
+  - **缺陷修复**：`HdfsUtils.copyHdfs` 先对目标路径调用 `getFileStatus`，目标不存在时必然抛 `FileNotFoundException`，导致 console 在 HDFS 上的历史包快照（回滚依赖）总是失败并被 best-effort 静默吞掉。改为先判断存在性，并抽出 `resolveCopyTarget` 供单测（`HdfsCopyTargetTest` 3 项通过）。
+  - 环境说明：Windows 宿主机上的 HDFS 客户端写入失败是网络原因（datanode 数据端口 9866 未发布到宿主机，宿主机客户端建不了数据管道），不是代码问题；容器内（host 网络）写入正常。
+- **P1-03 依赖矩阵**：新增 `docs/DEPENDENCY-3.0.2.md`，登记仓库锁定版本与 Boot 2.7.11 BOM 的偏差（HikariCP 3.4.5 vs 4.0.3、SLF4J 1.7.32 vs 1.7.36、Logback 1.2.11 vs 1.2.12 等）及候选验证方式。
+- **Windows 测试可移植性**：三个既有用例只在 Linux 主机成立，导致 Windows 上全量构建失败——`CommandUtilsTest` 执行 `echo`（Windows 上是命令行内建命令）、`PathUtilsTest` 创建符号链接（Windows 需要提权）、`MavenToolTest` 未关闭被检查的 jar 导致输出目录删不掉。已改为跨平台写法，符号链接用例在无权限时跳过。
+- **未完成 / 阻塞**：
+  - P1-01（HTTP 2xx 改造验证）仍阻塞于 connector sink 模块，等待 A/B 决策：删除孤儿连接器源码跟随上游，或把 StreamingContext 迁移到 V2 API 重建 flink-core 链。
+  - P0-03 仍按用户决策暂缓。
+  - PG 17/18 主库验证未做：本机 Docker Hub 不可达，只有 postgres:19 与 postgres:16-alpine 镜像，无法拉取 17/18。
+  - 候选依赖是否落到 POM，取决于用户对 P1-03 升级范围的决策。
+
 ## 2026-12-15（P0-02 状态核对 + MySQL 驱动升级）
 
 - **P0-02 状态核对**：代码已齐（docker-push 工作流 `-Dmaven.test.failure.ignore=false`；SpringConfigurationInitializer 的 publishOverrides/verifyInitializedFrom 分离；logback-test.xml 隔离），定向回归通过，状态由待办改为已完成。
