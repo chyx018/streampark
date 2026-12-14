@@ -68,6 +68,8 @@ import org.apache.streampark.flink.packer.pipeline.FlinkRemotePerJobBuildRequest
 import org.apache.streampark.flink.packer.pipeline.FlinkYarnApplicationBuildRequest;
 import org.apache.streampark.flink.packer.pipeline.PipeWatcher;
 import org.apache.streampark.flink.packer.pipeline.PipelineSnapshot;
+import org.apache.streampark.flink.packer.pipeline.PipelineStatusEnum;
+import org.apache.streampark.flink.packer.pipeline.PipelineStepStatusEnum;
 import org.apache.streampark.flink.packer.pipeline.PipelineTypeEnum;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkK8sApplicationBuildPipeline;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkK8sSessionBuildPipeline;
@@ -86,6 +88,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -168,6 +173,7 @@ public class FlinkApplicationBuildPipelineServiceImpl
         if (!needBuild) {
             applicationLog.setSuccess(true);
             applicationLogService.save(applicationLog);
+            recordSkippedBuild(app);
             return true;
         }
         // rollback
@@ -323,6 +329,45 @@ public class FlinkApplicationBuildPipelineServiceImpl
      * @param appId      application id
      * @param forceBuild forced start pipeline or not
      */
+    /**
+     * Leaves the same bookkeeping a real build would have produced when the application needs no
+     * build, so that starting it still finds its pipeline record.
+     */
+    private void recordSkippedBuild(@Nonnull FlinkApplication app) {
+        if (getById(app.getId()) != null) {
+            return;
+        }
+        PipelineTypeEnum pipeType = skippedBuildPipelineType(app);
+        Map<Integer, PipelineStepStatusEnum> steps = new HashMap<>();
+        Map<Integer, Long> stepTimestamps = new HashMap<>();
+        long now = System.currentTimeMillis();
+        for (Integer step : pipeType.getSteps().keySet()) {
+            steps.put(step, PipelineStepStatusEnum.SUCCESS);
+            stepTimestamps.put(step, now);
+        }
+        saveEntity(
+            new ApplicationBuildPipeline()
+                .setAppId(app.getId())
+                .setPipeType(pipeType)
+                .setPipeStatus(PipelineStatusEnum.SUCCESS)
+                .setTotalStep(steps.size())
+                .setCurStep(steps.size())
+                .setStepStatus(steps)
+                .setStepStatusTimestamp(stepTimestamps)
+                .setModifyTime(new Date()));
+    }
+
+    private static PipelineTypeEnum skippedBuildPipelineType(FlinkApplication app) {
+        FlinkDeployMode mode = app.getDeployModeEnum();
+        if (FlinkDeployMode.isYarnMode(mode)) {
+            return PipelineTypeEnum.FLINK_YARN_APPLICATION;
+        }
+        if (FlinkDeployMode.isKubernetesMode(mode)) {
+            return PipelineTypeEnum.FLINK_NATIVE_K8S_APPLICATION;
+        }
+        return PipelineTypeEnum.FLINK_STANDALONE;
+    }
+
     private void checkBuildEnv(Long appId, boolean forceBuild) {
         FlinkApplication app = applicationManageService.getById(appId);
 

@@ -283,6 +283,10 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
     @Override
     public String getAppConfPath(Long id, String module) {
         Project project = getById(id);
+        // Uploaded-jar applications have no project, and callers reach this method for them too.
+        if (project == null || module == null) {
+            return null;
+        }
         File appHome = project.getDistHome();
         Optional<File> fileOptional = Arrays.stream(Objects.requireNonNull(appHome.listFiles()))
             .filter((x) -> x.getName().equals(module))

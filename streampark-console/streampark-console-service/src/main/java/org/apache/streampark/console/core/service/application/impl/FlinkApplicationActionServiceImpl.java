@@ -421,7 +421,9 @@ public class FlinkApplicationActionServiceImpl
         }
 
         ApplicationBuildPipeline buildPipeline = appBuildPipeService.getById(application.getId());
-        AssertUtils.notNull(buildPipeline);
+        ApiAlertException.throwIfNull(
+            buildPipeline,
+            "[StreamPark] The application was never built; run the build before starting it.");
 
         FlinkEnv flinkEnv = flinkEnvService.getByIdOrDefault(application.getVersionId());
         ApiAlertException.throwIfNull(flinkEnv, "[StreamPark] can no found flink version");

@@ -262,7 +262,9 @@ public class SparkApplicationActionServiceImpl
         }
 
         ApplicationBuildPipeline buildPipeline = appBuildPipeService.getById(application.getId());
-        AssertUtils.notNull(buildPipeline);
+        ApiAlertException.throwIfNull(
+            buildPipeline,
+            "[StreamPark] The application was never built; run the build before starting it.");
 
         // if manually started, clear the restart flag
         if (!auto) {
