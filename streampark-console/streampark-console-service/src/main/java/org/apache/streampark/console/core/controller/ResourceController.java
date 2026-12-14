@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -100,7 +101,7 @@ public class ResourceController {
 
     @PostMapping("upload")
     @RequiresPermissions("resource:add")
-    public RestResponseBody<ResourceUploadResponse> upload(MultipartFile file) throws IOException {
+    public RestResponseBody<ResourceUploadResponse> upload(@RequestParam("file") MultipartFile file) throws IOException {
         return RestResponseBody.success(ResourceAssembler.toUploadResponse(resourceService.upload(file)));
     }
 

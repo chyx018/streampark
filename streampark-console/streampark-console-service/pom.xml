@@ -610,6 +610,10 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Framework 7 needs argument names that it cannot recover from debug info. -->
+                    <parameters>true</parameters>
+                </configuration>
             </plugin>
 
             <plugin>
