@@ -61,7 +61,10 @@ public class ShiroConfig {
 
         filterChainDefinitionMap.put("/index.html", "anon");
         filterChainDefinitionMap.put("/assets/**", "anon");
-        filterChainDefinitionMap.put("/resource/**/**", "anon");
+        // Only the authorized ResourceController APIs live under /resource/, so the old anonymous
+        // rule exposed them to unauthenticated callers and left @RequiresPermissions with an
+        // anonymous subject.
+        filterChainDefinitionMap.put("/resource/**", "jwt");
         filterChainDefinitionMap.put("/css/**", "anon");
         filterChainDefinitionMap.put("/fonts/**", "anon");
         filterChainDefinitionMap.put("/img/**", "anon");
