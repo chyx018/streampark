@@ -71,6 +71,7 @@ import org.apache.streampark.flink.packer.pipeline.PipelineSnapshot;
 import org.apache.streampark.flink.packer.pipeline.PipelineStatusEnum;
 import org.apache.streampark.flink.packer.pipeline.PipelineStepStatusEnum;
 import org.apache.streampark.flink.packer.pipeline.PipelineTypeEnum;
+import org.apache.streampark.flink.packer.pipeline.ShadedBuildResponse;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkK8sApplicationBuildPipeline;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkK8sSessionBuildPipeline;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkRemoteBuildPipeline;
@@ -354,6 +355,13 @@ public class FlinkApplicationBuildPipelineServiceImpl
                 .setCurStep(steps.size())
                 .setStepStatus(steps)
                 .setStepStatusTimestamp(stepTimestamps)
+                // SubmitRequestResolver needs a passing build result that points at the uploaded JAR.
+                .setBuildResult(
+                    new ShadedBuildResponse(
+                        app.getLocalAppHome(),
+                        app.isUploadResource() && StringUtils.isNotBlank(app.getJar())
+                            ? app.getLocalAppHome() + "/" + app.getJar()
+                            : null))
                 .setModifyTime(new Date()));
     }
 
