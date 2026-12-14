@@ -105,3 +105,28 @@ Spark 4 / Scala 2.13 的验证需要把 Spark 模块的依赖坐标从写死的 
 | Shiro | 2.x | 鉴权模型变更，按项目约定需要专项决策与团队权限回归 |
 
 出包注意：发行包由 `streampark-console-service/target/apache-streampark-3.0.2-SNAPSHOT-bin` 装配而来，目录不会被自动清空。不带 `clean` 重新出包时，上一版的依赖 jar（例如旧的 guava、HikariCP、slf4j-api）会残留在 `lib/` 并被打进发行包，形成同包多版本。**出包必须带 `clean`**，出包后核对 `lib/` 里每个依赖只有一个版本。
+
+## 8. Boot 4.1.3 落地与接手收尾（2026-12-14）
+
+用户决策：鉴权保留 Shiro（不换 Spring Security），其余版本对齐由本轮把关。
+
+| 组件 | 结果 | 说明 |
+| --- | --- | --- |
+| Spring Boot | 2.7.11 → **4.1.3**（BOM import） | Boot 4 移除了 Undertow，改用 `spring-boot-starter-webmvc` + Tomcat；`spring-boot-starter-aop` 改为 `spring-aop` + `aspectjweaver` |
+| Jackson | 3.1.8（`tools.jackson`），注解仍在 `com.fasterxml.jackson.annotation` | Jackson 2 仍锁 2.13.5：Boot 4.1.3 的 jackson-2-bom 没有对应的 `jackson-annotations` 版本，整属性提到 2.21.8 会解析失败；Jackson 2 只剩 common 1 处、flink 4 处调用 |
+| SLF4J / Logback / HikariCP | 仅在 console-service 的 `<properties>` 覆盖为 BOM 值（2.0.20 / 1.5.38 / 7.0.2） | 根 pom 的 `slf4j.version` 还被 `streampark-shaded-slf4j` 使用，而该模块重定位 `org.slf4j`；SLF4J 2 改用 ServiceLoader，重定位后 service 文件名不一定跟着改，所以不动全局 |
+| MyBatis-Plus | 3.5.19 + jsqlparser 4.9 | **`FieldStrategy.IGNORED` 在新版已删除**，等价物是 `FieldStrategy.ALWAYS`；曾被整批替换成语义相反的 `NEVER`，导致 30 个字段的 UPDATE 静默丢写 |
+| Shiro / pac4j | 3.0.1 + pac4j 6.5.9 + buji-pac4j 10.0.1 + jakartaee-pac4j 8.0.4 | jakartaee 线不再自动提供 `org.pac4j.core.config.Config` bean，改由 `SsoPac4jConfig` 装配 |
+| Hadoop | 3.3.5 → **3.4.3**（已落 POM） | 发行包含 `hadoop-client-api/runtime-3.4.3` |
+| surefire / jupiter | surefire 显式 3.5.6、jupiter 6.0.3 | 默认绑定的 surefire 2.22.2 发现不了 JUnit Platform 6 的用例，表现为「BUILD SUCCESS 但 Tests run: 0」 |
+| 框架 API | `WebMvcTest` / `AutoConfigureMockMvc` 移到 `org.springframework.boot.webmvc.test.autoconfigure`，切片依赖换成 `spring-boot-starter-webmvc-test` | Boot 3+ 禁止循环依赖，`WebMvcConfig` → `FormOrJsonArgumentResolver` → `Validator` 用 `@Lazy` 断环 |
+
+真机验证（WSL + Kiri：PostgreSQL 19、HDFS 3.4.3、Flink 2.2.1）：
+
+- 控制台以 Boot 4 构建启动，登录（Shiro 3 + JWT）通过；匿名 `POST /passport/signtype` 返回 200，未登录访问受保护接口返回 401。
+- 写路径用唯一值直读数据库回读：`t_yarn_queue.description` 更新确实落库，证明 `FieldStrategy.ALWAYS` 修复有效。
+- 注册 Flink 环境与 remote 集群后，`/flink/cluster/alive` 返回 `clusterState=1`。
+- 用发行包内的 Hadoop 3.4.3 客户端跑 `FsOperator` 的 mkdir / upload / copy / move，四项在 NameNode 侧确认。
+- 上传接口曾以 `Object name must not be null` 报 500：`FormOrJsonArgumentResolver` 把 `getParameterName()`（未开 `-parameters` 时为 null）当作 binder 的 object name，Framework 7 记录绑定错误时要求非空。已修并补回归用例（该用例在修复前会失败）。
+
+仍待验证：真实作业提交 / 停止 / 恢复（Flink remote 与 Spark）、PyFlink venv 归档的 HDFS 发布与回滚、YARN 路径。
