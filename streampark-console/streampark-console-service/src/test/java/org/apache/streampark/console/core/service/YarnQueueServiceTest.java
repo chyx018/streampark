@@ -158,14 +158,14 @@ class YarnQueueServiceTest extends SpringUnitTestBase {
      */
     @Test
     void testUpdateYarnQueue() {
-        final Long queueId = 1L;
         String newQueueAtNewLabel1 = "newQueue@newLable1";
         String newQueue = "newQueue";
         String mockedDesc = "mocked desc";
         // Test for same information
         YarnQueue yarnQueue = mockYarnQueue(1L, "queue1");
-        yarnQueue.setId(queueId);
         yarnQueueService.save(yarnQueue);
+        // IdType.AUTO assigns the identifier on insert, so read it back instead of assuming one.
+        final Long queueId = yarnQueue.getId();
 
         // Test for only change description
         yarnQueue.setDescription(mockedDesc);

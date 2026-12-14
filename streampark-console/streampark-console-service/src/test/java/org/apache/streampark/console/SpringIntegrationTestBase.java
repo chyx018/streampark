@@ -31,8 +31,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.test.autoconfigure.orm.jpa.AutoConfigureTestEntityManager;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.test.context.ActiveProfiles;
@@ -55,8 +53,6 @@ import static java.util.Objects.requireNonNull;
 @Slf4j
 @EnableScheduling
 @ActiveProfiles("integration-test")
-@AutoConfigureTestEntityManager
-@AutoConfigureWebTestClient(timeout = "60000")
 @ExtendWith({MockitoExtension.class, SpringExtension.class})
 @SpringBootTest(classes = StreamParkConsoleBootstrap.class, webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = {
         "server.port=10000",

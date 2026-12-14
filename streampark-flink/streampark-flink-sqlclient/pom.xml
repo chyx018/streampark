@@ -93,6 +93,9 @@
                             <exclude>com.google.code.findbugs:jsr305</exclude>
                             <exclude>org.slf4j:*</exclude>
                             <exclude>log4j:*</exclude>
+                            <!-- Same rationale as spark-sqlclient: the Log4j2 SLF4J provider
+                                 inside the fat jar outranks the console's Logback binding. -->
+                            <exclude>org.apache.logging.log4j:log4j-slf4j2-impl</exclude>
                             <exclude>org.yaml:snakeyaml</exclude>
                             <!-- Same rationale as spark-sqlclient: do not embed a Gson copy that
                                  could shadow the console's managed gson on the classpath. -->

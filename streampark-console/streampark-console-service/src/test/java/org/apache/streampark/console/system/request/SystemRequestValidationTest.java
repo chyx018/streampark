@@ -20,12 +20,11 @@ package org.apache.streampark.console.system.request;
 import org.apache.streampark.console.system.request.member.MemberCreateRequest;
 import org.apache.streampark.console.system.request.team.TeamCreateRequest;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
-import javax.validation.ConstraintViolation;
-import javax.validation.Validation;
-import javax.validation.Validator;
 
 import java.util.Set;
 

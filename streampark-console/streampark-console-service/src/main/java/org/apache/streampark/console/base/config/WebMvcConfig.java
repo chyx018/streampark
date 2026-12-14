@@ -23,6 +23,7 @@ import org.apache.streampark.console.base.web.FormOrJsonArgumentResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.converter.ByteArrayHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -46,6 +47,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Autowired
     private UploadFileTypeInterceptor uploadFileTypeInterceptor;
 
+    // The resolver needs the MVC Validator, which is itself assembled from every WebMvcConfigurer.
+    @Lazy
     @Autowired
     private FormOrJsonArgumentResolver formOrJsonArgumentResolver;
 

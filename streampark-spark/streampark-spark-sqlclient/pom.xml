@@ -60,6 +60,9 @@
                             <exclude>com.google.code.findbugs:jsr305</exclude>
                             <exclude>org.slf4j:*</exclude>
                             <exclude>log4j:*</exclude>
+                            <!-- Log4j2 uses a different groupId, so log4j:* misses its SLF4J
+                                 provider; inside the fat jar it outranks the console Logback. -->
+                            <exclude>org.apache.logging.log4j:log4j-slf4j2-impl</exclude>
                             <!-- gson is managed by Spring Boot in the console classpath; shading an
                                  older copy here shadows gson-2.9.1 and breaks GsonAutoConfiguration
                                  (GsonBuilder.setLenient missing) at console startup. -->

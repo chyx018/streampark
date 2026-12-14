@@ -48,7 +48,7 @@ public class SparkApplicationConfig {
      */
     private Integer format;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String content;
 
     /** default version: 1 */

@@ -110,7 +110,7 @@ public class SparkApplication extends BaseEntity implements ApplicationEntitySup
      * yarn application id for spark on Yarn. e.g. application_1722935916851_0014
      * driver pod name for spark on K8s.(will be supported in the future)
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String clusterId;
 
     private String yarnQueue;
@@ -150,7 +150,7 @@ public class SparkApplication extends BaseEntity implements ApplicationEntitySup
     private String hadoopUser;
 
     /** max restart retries after job failed */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer restartSize;
 
     /** has restart count */
@@ -179,7 +179,7 @@ public class SparkApplication extends BaseEntity implements ApplicationEntitySup
     private Boolean build;
 
     /** alert id */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long alertId;
 
     private Date createTime;
@@ -188,7 +188,7 @@ public class SparkApplication extends BaseEntity implements ApplicationEntitySup
 
     private Date startTime;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Date endTime;
 
     private Long duration;

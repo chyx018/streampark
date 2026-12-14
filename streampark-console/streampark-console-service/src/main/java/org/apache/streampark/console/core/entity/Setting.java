@@ -41,7 +41,7 @@ public class Setting implements Serializable {
     @TableId(type = IdType.INPUT)
     private String settingKey;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String settingValue;
 
     private Integer type;

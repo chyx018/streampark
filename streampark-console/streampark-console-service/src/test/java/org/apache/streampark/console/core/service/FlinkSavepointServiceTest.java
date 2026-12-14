@@ -94,7 +94,6 @@ class FlinkSavepointServiceTest extends SpringUnitTestBase {
         FlinkSavepointServiceImpl savepointServiceImpl = (FlinkSavepointServiceImpl) savepointService;
         FlinkApplication app = new FlinkApplication();
         Long appId = 1L;
-        Long appCfgId = 1L;
         app.setId(appId);
 
         app.setAppType(ApplicationType.APACHE_FLINK.getType());
@@ -107,7 +106,7 @@ class FlinkSavepointServiceTest extends SpringUnitTestBase {
         String ckDir = SAVEPOINT_DIRECTORY.key() + "=hdfs:///test";
 
         FlinkApplicationConfig appCfg = new FlinkApplicationConfig();
-        appCfg.setId(appCfgId);
+        // The config identifier comes from the AUTO value assigned on insert.
         appCfg.setAppId(appId);
         appCfg.setContent(ckDir);
         appCfg.setFormat(ConfigFileTypeEnum.PROPERTIES.getValue());

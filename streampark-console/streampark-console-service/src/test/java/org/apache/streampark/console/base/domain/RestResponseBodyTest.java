@@ -17,9 +17,9 @@
 
 package org.apache.streampark.console.base.domain;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class RestResponseBodyTest {
 

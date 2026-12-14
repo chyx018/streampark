@@ -61,10 +61,10 @@ public class FlinkCluster implements Serializable {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String address;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String jobManagerUrl;
 
     private String clusterId;
@@ -100,7 +100,7 @@ public class FlinkCluster implements Serializable {
 
     private Integer resolveOrder;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String exception;
 
     private Integer clusterState;
@@ -109,10 +109,10 @@ public class FlinkCluster implements Serializable {
 
     private Date startTime;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Date endTime;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long alertId;
 
     private transient Integer allJobs = 0;

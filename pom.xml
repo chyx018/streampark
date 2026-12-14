@@ -97,7 +97,7 @@
         <streampark.flink.shims.version>1.18</streampark.flink.shims.version>
         <spark.version>3.5.4</spark.version>
         <scalikejdbc.version>4.0.0</scalikejdbc.version>
-        <hadoop.version>3.3.5</hadoop.version>
+        <hadoop.version>3.4.3</hadoop.version>
         <hbase.version>2.1.10</hbase.version>
         <protobuf.version>2.5.0</protobuf.version>
         <slf4j.version>1.7.36</slf4j.version>
@@ -119,6 +119,8 @@
         <assertj.version>3.23.1</assertj.version>
 
         <maven-compiler-plugin.version>3.10.1</maven-compiler-plugin.version>
+        <!-- Boot 4 manages JUnit 6, which the default surefire binding cannot discover. -->
+        <maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
         <maven-shade-plugin.version>3.6.0</maven-shade-plugin.version>
         <maven-gpg-plugin.version>1.5</maven-gpg-plugin.version>
         <maven-deploy-plugin.version>3.0.0-M1</maven-deploy-plugin.version>
@@ -134,7 +136,7 @@
         <okhttp.version>4.11.0</okhttp.version>
         <okio.version>3.5.0</okio.version>
         <lombok.version>1.18.24</lombok.version>
-        <jupiter.version>5.9.1</jupiter.version>
+        <jupiter.version>6.0.3</jupiter.version>
         <mockito.version>3.4.6</mockito.version>
         <assertj.version>3.23.1</assertj.version>
         <testcontainer.version>1.19.8</testcontainer.version>
@@ -592,6 +594,12 @@
                 </plugin>
 
                 <!--maven-->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                </plugin>
+
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>

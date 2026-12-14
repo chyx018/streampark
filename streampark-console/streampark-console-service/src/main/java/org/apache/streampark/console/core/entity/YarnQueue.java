@@ -44,7 +44,7 @@ public class YarnQueue extends BaseEntity {
     /** yarn queue and label in format {queue} or {queue@label1} or {queue@label1,label2}. */
     private String queueLabel;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
 
     private transient String createTimeFrom;

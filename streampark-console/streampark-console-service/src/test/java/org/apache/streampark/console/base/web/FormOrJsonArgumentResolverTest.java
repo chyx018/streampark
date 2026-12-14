@@ -19,14 +19,13 @@ package org.apache.streampark.console.base.web;
 
 import org.apache.streampark.console.system.request.team.TeamCreateRequest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.ServletWebRequest;
-
-import javax.validation.Validation;
-import javax.validation.Validator;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

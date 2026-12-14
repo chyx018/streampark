@@ -85,13 +85,13 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
      */
     private String jobName;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String jobId;
 
     /**
      * The address of the jobmanager, that is, the direct access address of the Flink web UI
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String jobManagerUrl;
 
     /**
@@ -152,7 +152,7 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
     /**
      * max restart retries after job failed
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer restartSize;
 
     /**
@@ -165,7 +165,7 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
     /**
      * alert id
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long alertId;
 
     private String args;
@@ -176,14 +176,14 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
 
     private String options;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String hotParams;
 
     private Integer resolveOrder;
 
     private Integer deployMode;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String dynamicProperties;
 
     private Integer appType;
@@ -205,28 +205,28 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
 
     private Date startTime;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Date endTime;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long duration;
 
     /**
      * checkpoint max failure interval
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer cpMaxFailureInterval;
 
     /**
      * checkpoint failure rate interval
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer cpFailureRateInterval;
 
     /**
      * Actions triggered after X minutes failed Y times: 1: send alert 2: restart
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer cpFailureAction;
 
     /**
@@ -247,10 +247,10 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
     /**
      * the cluster id bound to the task in remote mode
      */
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long flinkClusterId;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
 
     private Date createTime;
@@ -264,7 +264,7 @@ public class FlinkApplication extends BaseEntity implements ApplicationEntitySup
      */
     private Integer resourceFrom;
 
-    @TableField(updateStrategy = FieldStrategy.NEVER)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String tags;
 
     /**
