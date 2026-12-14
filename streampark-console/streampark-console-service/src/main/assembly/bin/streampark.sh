@@ -278,7 +278,19 @@ build_java_classpath_prefix() {
 
 # ----- Execute The Requested Command -----------------------------------------
 
+resolve_version() {
+  local jar
+  for jar in "$APP_LIB"/streampark-console-service-*.jar; do
+    if [[ -f "$jar" ]]; then
+      basename "$jar" .jar | sed -e 's/^streampark-console-service-//'
+      return 0
+    fi
+  done
+  echo "unknown"
+}
+
 print_logo() {
+  local sp_version=`resolve_version`
   printf '\n'
   printf '      %s    _____ __                                             __       %s\n'          $PRIMARY $RESET
   printf '      %s   / ___// /_________  ____ _____ ___  ____  ____ ______/ /__     %s\n'          $PRIMARY $RESET
@@ -286,7 +298,7 @@ print_logo() {
   printf '      %s  ___/ / /_/ /  /  __/ /_/ / / / / / / /_/ / /_/ / /  / ,<        %s\n'          $PRIMARY $RESET
   printf '      %s /____/\__/_/   \___/\__,_/_/ /_/ /_/ ____/\__,_/_/  /_/|_|       %s\n'          $PRIMARY $RESET
   printf '      %s                                   /_/                            %s\n\n'        $PRIMARY $RESET
-  printf '      %s   Version:  3.0.0 %s\n'                                                $BLUE    $RESET
+  printf '      %s   Version:  %s %s\n'                                                  $BLUE    $sp_version $RESET
   printf '      %s   WebSite:  https://streampark.apache.org%s\n'                                  $BLUE    $RESET
   printf '      %s   GitHub :  http://github.com/apache/streampark%s\n\n'                          $BLUE    $RESET
   printf '      %s   ──────── Apache StreamPark, Make stream processing easier ô~ô!%s\n\n'         $PRIMARY $RESET
