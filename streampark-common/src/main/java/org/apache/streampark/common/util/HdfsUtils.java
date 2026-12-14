@@ -82,9 +82,7 @@ public final class HdfsUtils {
     public static void copyHdfs(String src, String dst, boolean delSrc, boolean overwrite) throws IOException {
         Path srcPath = getPath(src);
         Path dstPath = getPath(dst);
-        FileStatus dstStatus = HadoopUtils.hdfs().getFileStatus(dstPath);
-        Path dstFinalPath =
-            dstStatus.isFile() ? dstPath : getPath(dst + "/" + srcPath.getName());
+        Path dstFinalPath = resolveCopyTarget(HadoopUtils.hdfs(), srcPath, dstPath);
         FileUtil.copy(
             HadoopUtils.hdfs(),
             srcPath,
@@ -93,6 +91,21 @@ public final class HdfsUtils {
             delSrc,
             overwrite,
             HadoopUtils.hadoopConf());
+    }
+
+    /**
+     * Resolve the target of a copy. A destination that does not exist yet is the target file, a
+     * destination that is a directory receives the file under its own name.
+     */
+    static Path resolveCopyTarget(FileSystem fs, Path srcPath, Path dstPath) throws IOException {
+        if (!fs.exists(dstPath)) {
+            return dstPath;
+        }
+        FileStatus dstStatus = fs.getFileStatus(dstPath);
+        if (dstStatus.isFile()) {
+            return dstPath;
+        }
+        return new Path(dstPath, srcPath.getName());
     }
 
     public static void copyHdfsDir(String src, String dst) throws IOException {
