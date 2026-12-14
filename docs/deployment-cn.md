@@ -476,7 +476,7 @@ printf 'securerandom.strongAlgorithms=NativePRNGNonBlocking:SUN\n' \
 echo '-Djava.security.properties=/opt/streampark/conf/security-egd.properties' \
   >> /opt/streampark/bin/jvm_opts.sh
 
-# 4) 启动（PostgreSQL 驱动 postgresql-42.5.1.jar 已随发行包提供）
+# 4) 启动（PostgreSQL 驱动 postgresql-42.7.14.jar 已随发行包提供）
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 export SPRING_PROFILES_ACTIVE=pgsql
 cd /opt/streampark && bin/startup.sh

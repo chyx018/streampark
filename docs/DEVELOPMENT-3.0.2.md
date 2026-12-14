@@ -6,15 +6,24 @@
 |---|---|---|
 |V01|父 POM、前端 v1/v2 版本一致|已完成|
 |P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|已完成（本地验证；真实 HDFS 待验）|
-|P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|待办|
+|P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|已完成（代码+定向回归）|
 |P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
 |P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|阻塞：随 connector sink 模块编译阻塞（见 12-15）|
-|P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|指南已更新，候选库待测|
-|P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 已升级并通过编译，其余待办|
+|P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG17/18 待测|
+|P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 42.7.14、MySQL 8.4.0 已升级+真实连接验证；其余待办|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|待办|
 |P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|待办|
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
 |P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
+
+## 2026-12-15（P0-02 状态核对 + MySQL 驱动升级）
+
+- **P0-02 状态核对**：代码已齐（docker-push 工作流 `-Dmaven.test.failure.ignore=false`；SpringConfigurationInitializer 的 publishOverrides/verifyInitializedFrom 分离；logback-test.xml 隔离），定向回归通过，状态由待办改为已完成。
+- **P1-03 MySQL 驱动升级**：`mysql-connector-java:8.0.27`（groupId mysql）→ `com.mysql:mysql-connector-j:8.4.0`，父 POM dependencyManagement 与 console-service 引用同步更新；代码用 `com.mysql.cj.jdbc.Driver`，新 artifact 保留该类。
+  - 编译验证：JDK 17 定向 package 成功，common 14 项（13 通过/1 跳过）、console 3 项通过，未忽略失败。
+  - **真实连接验证**：用 8.4.0 驱动经 JDBC 连 kiri `ai-mysql`（服务端 8.4.13），驱动版本 `mysql-connector-j-8.4.0`，查得 t_user=1/t_menu=97，与 CLI 一致。确认驱动与服务端均 8.4 兼容。
+- **P1-02 / 文档**：更新状态与部署指南残留的旧 PG 驱动版本号（42.5.1 → 42.7.14）。
+- **提交后缀规则**：改为当前会话实际模型的详细名；已强推改写前两个提交为 `[Hy4 flash]`。
 
 ## 2026-12-15（P0-01 历史版本回滚）
 
