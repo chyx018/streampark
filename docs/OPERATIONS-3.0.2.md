@@ -74,3 +74,64 @@ grep "Console metrics" logs/streampark-console-service.log | tail -20
 - 不引入 Redis、Kafka 或注册中心：当前的模块化单体加单活部署足以承载当前的规模，新增中间件只增加运维成本。
 - 不做 Doris / ES 的分析链路：按需在业务侧接入，不作为控制台的内置依赖。
 - 不做跨可用区的自动切换：单活部署下由部署流程负责恢复，控制台只保证状态与数据一致。
+
+## 4. 3.0.2 发行包冒烟步骤
+
+发行包：`dist/apache-streampark-3.0.2-SNAPSHOT-bin.tar.gz`，解压后目录内含 `bin`、`conf`、`lib`、`script`。
+
+### 4.1 准备数据库
+
+用发行包自带的脚本初始化数据库，脚本内置 `use streampark`，如需隔离库名先改写脚本里的库名：
+
+```shell
+# MySQL
+mysql -uroot -p < script/schema/mysql-schema.sql
+mysql -uroot -p < script/data/mysql-data.sql
+
+# PostgreSQL
+psql -v ON_ERROR_STOP=1 -d streampark -f script/schema/pgsql-schema.sql
+psql -v ON_ERROR_STOP=1 -d streampark -f script/data/pgsql-data.sql
+```
+
+### 4.2 准备驱动
+
+MySQL Connector/J 与 Apache 2.0 许可不兼容，不随发行包分发，需自行下载 `mysql-connector-j-8.4.0.jar` 放入 `lib/`；控制台启动时会直接报「driver classes not found」。PostgreSQL 驱动已随包提供（`postgresql-42.7.14.jar`）。
+
+### 4.3 修改 conf/config.yaml
+
+```yaml
+server:
+    port: 10000            # 端口，与 banner 打印的一致
+datasource:
+    dialect: mysql         # mysql | pgsql | h2
+    username: root
+    password: <password>
+    url: jdbc:mysql://<host>:3306/streampark?useUnicode=true&characterEncoding=UTF-8&serverTimezone=GMT%2B8
+streampark:
+    workspace:
+        local: /data/streampark/workspace   # 不能放在 $APP_HOME 下
+        remote: hdfs:///streampark/
+```
+
+### 4.4 启动与自检
+
+```shell
+cd apache-streampark-3.0.2-SNAPSHOT-bin
+export HADOOP_CONF_DIR=/etc/hadoop/conf      # 需要能访问到 NameNode 与 DataNode
+./bin/startup.sh                             # JDK 17 需要 jvm_opts.sh 中的 --add-opens
+```
+
+启动成功后依次自检：
+
+```shell
+curl -s http://localhost:10000/ | head -5                 # 前端首页
+curl -s -X POST http://localhost:10000/passport/signin \
+     -d 'username=admin&password=streampark&loginType=PASSWORD'
+grep "Console metrics" logs/streampark-console-service.log | tail -1
+```
+
+注意：
+
+- JDK 17 必须带 `--add-opens java.base/jdk.internal.loader=ALL-UNNAMED`，否则加载 Hadoop 资源会抛 `InaccessibleObjectException`，控制台无法启动；`bin/jvm_opts.sh` 已包含该参数。
+- 宿主机上的 HDFS 客户端必须能连到 DataNode 的数据端口，仅开放 NameNode 端口时上传会失败；控制台与 HDFS 同网络部署不受影响。
+- banner 中的版本号来自 jar manifest，端口来自 `conf/config.yaml`，两者与实际运行一致。

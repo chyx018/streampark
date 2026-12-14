@@ -11,10 +11,10 @@
 |P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|阻塞：随 connector sink 模块编译阻塞（见 12-15）|
 |P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG17/18 待测|
 |P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 42.7.14、MySQL 8.4.0 已升级+真实连接验证；其余待办|
-|P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|待办|
-|P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|待办|
-|P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
-|P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
+|P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|构建验证已完成（JDK17/JDK21 全绿、Spark 4/2.13 分离构建通过、发行包含 1.18~2.3 全部 shim）；引擎侧作业提交/停止/恢复未验|
+|P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|真实 HDFS 3.4.3 发布/回滚 6 项校验通过（并修复 copyHdfs 缺陷）；Hadoop 3.4.3、Guava 33 仅编译级候选验证；YARN 未验|
+|P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|已完成（隔离、依赖锁、原子发布、归档版本与回滚快照，15 项新测试通过）|
+|P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|已完成（进程内指标 + 定时写日志，4 项单测通过，真机日志可见连接池指标；恢复演练见 docs/OPERATIONS-3.0.2.md）|
 
 ## 2026-12-14（第二轮：全量回归通过、JDK 21 与候选依赖验证、Spark 4 / Scala 2.13 分离构建）
 
@@ -103,3 +103,14 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - P1-01：connector profile 缺聚合 POM，Git 未跟踪 HttpConfigOption；默认构建不含此模块，独立测试不代表连接器集成通过。
 
 - 从干净 dev 创建本地分支。使用定向测试和本地缓存，不自动迁移业务库。历史报告见 ../REVIEW-3.0.1.md，旧结果不计作本版验收。
+
+## 2026-12-14（第三轮：3.0.2 发行包构建、控制台真机冒烟与启动横幅缺陷修复）
+
+- **发行包**：`mvn -Pshaded,webapp,dist -DskipTests clean install` 构建成功，产出 `dist/apache-streampark-3.0.2-SNAPSHOT-bin.tar.gz`（533 MB）。包内含 `streampark-console-service-3.0.2-SNAPSHOT.jar` 与 `lib/`（Flink 1.20.1、Spark 3.5.4/Scala 2.12.18、Flink shims 1.18~2.3、HikariCP 3.4.5、pgJDBC 42.7.14、Shiro 1.10.0）。MySQL 驱动按 Apache 许可约定不随包分发，需自行放入 `lib/`，控制台启动时会明确报错提示。
+- **控制台真机冒烟**（JDK 17 + 本机容器）：
+  - 用发行包内 `script/schema/mysql-schema.sql` + `script/data/mysql-data.sql` 在 `ai-mysql`（服务端 8.4.13）建隔离库 `streampark302`，34 张表导入成功。
+  - 启动：`bin/jvm_opts.sh` 已带 JDK 17 需要的 `--add-opens java.base/jdk.internal.loader=ALL-UNNAMED`；`HADOOP_CONF_DIR` 指向 `fs.defaultFS=hdfs://localhost:9000` 的客户端配置；控制台在 10002 端口启动成功（Hikari 连接池、Quartz、Undertow 均正常）。
+  - 接口验证：`GET /` 返回前端首页（200，标题 Apache StreamPark）；`POST /passport/signin`（admin/streampark，`loginType=PASSWORD`）签发 JWT；带 token 的 `POST /user/list` 正常返回用户数据，鉴权与数据库链路打通。
+  - P2-03 指标在真机日志可见：`Console metrics: {db.pool.active=0, db.pool.idle=10, db.pool.total=10, db.pool.waiting=0}`。
+- **缺陷修复（启动横幅）**：`StartedUpRunner` 把版本号写死为 `3.0.0`，端口取的是系统属性 `server.port`（与 `conf/config.yaml` 的实际端口不一致，3.0.2 发行包启动时仍打印 3.0.0 和默认端口 10000）。改为版本取 jar manifest 的 `Implementation-Version`（shell 脚本 `bin/streampark.sh` 从 `streampark-console-service-*.jar` 文件名推导），端口优先从 Spring Environment 读取 `server.port`，系统属性只作兜底；新增 `StartedUpRunnerTest` 5 项。
+- **打包注意**：`-Pwebapp` 会把前端 `dist` 复制进 `streampark-console/streampark-console-service/src/main/resources/static`（该目录被 .gitignore 覆盖，但 apache-rat 会扫描），出包后需 `mvn -pl streampark-console/streampark-console-service clean` 再做常规构建，否则 RAT 报「Too many files with unapproved license」。
