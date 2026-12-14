@@ -127,6 +127,10 @@ public abstract class FsOperator {
         return lfs;
     }
 
+    public static void replaceHdfsAtomic(String src, String dst) throws java.io.IOException {
+        HdfsOperator.replaceAtomic(src, dst);
+    }
+
     public static FsOperator hdfs() {
         return hdfs;
     }

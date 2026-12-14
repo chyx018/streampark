@@ -54,7 +54,21 @@ public final class HdfsUtils {
     }
 
     public static void move(String src, String dst) throws IOException {
-        HadoopUtils.hdfs().rename(getPath(src), getPath(dst));
+        if (!HadoopUtils.hdfs().rename(getPath(src), getPath(dst))) {
+            throw new IOException("HDFS rename failed: " + src + " -> " + dst);
+        }
+    }
+
+    public static void replaceAtomic(String src, String dst) throws IOException {
+        replaceAtomic(HadoopUtils.hdfs(), src, dst);
+    }
+
+    static void replaceAtomic(FileSystem fs, String src, String dst) throws IOException {
+        if (!(fs instanceof DistributedFileSystem)) {
+            throw new IOException("Atomic replacement requires HDFS");
+        }
+        ((DistributedFileSystem) fs).rename(getPath(src), getPath(dst),
+            org.apache.hadoop.fs.Options.Rename.OVERWRITE);
     }
 
     public static void mkdirs(String path) throws IOException {

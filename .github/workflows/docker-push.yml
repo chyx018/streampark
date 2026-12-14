@@ -86,7 +86,7 @@ jobs:
 
       - name: Build project release package
         run: |
-          ./mvnw clean install -DskipTests -Pscala-2.12,shaded,dist,webapp
+          ./mvnw -B clean install -Dmaven.test.failure.ignore=false -Pscala-2.12,shaded,dist,webapp
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2

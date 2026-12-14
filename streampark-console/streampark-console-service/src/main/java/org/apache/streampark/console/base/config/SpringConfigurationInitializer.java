@@ -103,6 +103,12 @@ public final class SpringConfigurationInitializer {
      * @return the installed immutable configuration snapshot
      */
     public Configuration initialize(Environment environment) {
+        Configuration candidate = publishOverrides(environment);
+        Workspace.verifyInitializedFrom(candidate);
+        return candidate;
+    }
+
+    Configuration publishOverrides(Environment environment) {
         Objects.requireNonNull(environment, "environment must not be null");
         Map<String, Object> resolvedValues = collect(environment);
         Configuration springOverrides = Configuration.builder()
@@ -120,7 +126,6 @@ public final class SpringConfigurationInitializer {
 
         GlobalConfiguration.update(candidate);
         initializeHadoopUser(environment, candidate);
-        Workspace.verifyInitializedFrom(candidate);
         log.info(
             "Applied {} Spring-resolved StreamPark configuration overrides: {}",
             springOverrides.size(),

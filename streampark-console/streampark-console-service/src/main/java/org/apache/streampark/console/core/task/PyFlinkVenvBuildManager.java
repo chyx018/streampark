@@ -177,17 +177,22 @@ public class PyFlinkVenvBuildManager {
                     Files.deleteIfExists(temp);
                 }
             } else {
-                // HDFS rename is atomic within a filesystem. Upload to a temp object first, then
-                // remove the old archive and rename so a reader sees either the old complete zip
-                // or the new complete zip, never a half-written one.
                 FsOperator hdfs = FsOperator.hdfs();
                 hdfs.mkdirsIfNotExists(Workspace.REMOTE.python);
-                String temp = remote + ".tmp";
-                hdfs.upload(localArchive.toString(), temp, false, true);
-                if (hdfs.exists(remote)) {
-                    hdfs.delete(remote);
+                String temp = remote + ".tmp-" + java.util.UUID.randomUUID();
+                try {
+                    hdfs.upload(localArchive.toString(), temp, false, false);
+                    FsOperator.replaceHdfsAtomic(temp, remote);
+                } catch (Exception failure) {
+                    try {
+                        if (hdfs.exists(temp)) {
+                            hdfs.delete(temp);
+                        }
+                    } catch (Exception cleanup) {
+                        failure.addSuppressed(cleanup);
+                    }
+                    throw failure;
                 }
-                hdfs.move(temp, remote);
             }
             status.published(remote);
             status.append("Archive published: " + remote);

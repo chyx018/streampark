@@ -135,6 +135,10 @@ public final class HdfsOperator {
         }
     }
 
+    public static void replaceAtomic(String src, String dst) throws IOException {
+        HdfsUtils.replaceAtomic(toHdfsPath(src), toHdfsPath(dst));
+    }
+
     private static String toHdfsPath(String path) {
         if (path.startsWith("hdfs://")) {
             return path;

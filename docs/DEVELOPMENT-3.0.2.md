@@ -1,0 +1,40 @@
+# StreamPark 3.0.2-SNAPSHOT 需求与进度
+
+基线：dev @ 8490fb2be，分支 3.0.2。维护规则：需求变更、实现、验证和阻塞当轮更新；候选版本不等于已验证支持。未完成 P0 前不可升级生产。
+
+|编号|需求与验收条件|状态|
+|---|---|---|
+|V01|父 POM、前端 v1/v2 版本一致|已完成|
+|P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|开发中|
+|P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|待办|
+|P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|阻塞：缺历史库基线|
+|P1-01|HTTP Connector 2xx 成功码改造|已撤销：该模块为上游废弃的孤儿代码，改动不生效|
+|P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|指南已更新，候选库待测|
+|P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 已升级并通过编译，其余待办|
+|P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|待办|
+|P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|待办|
+|P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
+|P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
+
+## 2026-12-15
+
+- **方向纠正（connector）**：上游提交 `16f5fdc0d`（#4432）已从 Maven 移除全部 `streampark-flink-connector` 模块定义。本仓库中的 connector Java 源码是 fork 的 Scala→Java 迁移（`2322bd5b0`，脚本 `tools/migrate_connector_phase6.py`）生成但没有配套 POM 的孤儿代码，不被任何模块编译。故撤销 P1-01 对 `ThresholdConf`/`HttpWriterTask`/新增 `HttpSuccessCodes` 的改动（改动不会生效）；注释掉 `streampark-flink/pom.xml` 中指向已删除 POM 的失效 `connector` profile。待决策：删掉孤儿源码跟随上游，或补全 POM 真正恢复模块。
+- 提交规范更新：功能改完后提交并推送 GitHub，commit 后缀带模型名称。详见全局记忆。
+- 最终回归：JDK 17 + Maven 3.8.4 离线 package 成功、未忽略失败。common 10 项（9 通过/1 跳过），console 3 项全通过，BUILD SUCCESS。已校验 XML 合法、git diff --check 干净、无孤儿代码残留引用。未跑全量构建、前端、Docker 发布、真实 PG/MySQL/HDFS 及引擎矩阵。
+- 注：下文 12-14 的 HTTP 2xx 改造条目已随 P1-01 撤销，仅作历史留存。
+
+## 2026-12-14
+
+- P0-01：独立暂存文件 + DistributedFileSystem 原子覆盖，保留原 venv.zip 路径，非 HDFS 拒绝降级。普通 rename 返回 false 现抛异常。离线 -Pshaded -pl streampark-common -am package 通过，PyFlink 7 通过、1 跳过；真实集群和历史回滚尚未验收。
+- P0-02：docker-push 工作流不再跳过测试；将配置发布与 Workspace 校验分开，生产仍校验。配置测试 2 项通过。FlinkClusterServiceTest 首次因 Windows logs 清理失败，新增仅测试使用的 logback-test.xml。
+- HdfsReplaceTest 两项通过（模拟覆盖失败及拒绝不支持的文件系统）。HTTP 默认 2xx，http.sink.success-codes=200,204 可覆盖；JDK 17 独立验证默认、指定列表和非法输入 1004 项通过，回调异常不再重复调用失败处理。
+- P1-03：控制台 pgJDBC 42.5.1 → 42.7.14，未连接业务库。
+- 最终回归：JDK 17、Maven 3.8.4，离线 package 成功，未忽略失败。common 9 通过、1 跳过，console 3 通过，Windows logs 清理错误未重现。未跑全量、Docker 发布、前端、真实 PG/MySQL、HDFS 和引擎矩阵。
+
+```shell
+mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package '-Dtest=HdfsReplaceTest,PyFlink*Test,SpringConfigurationInitializerTest,FlinkClusterServiceTest' -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.failure.ignore=false -Dlogging.level.root=WARN
+```
+- P0-03：上游无匹配 2.2.3 标签，a542f8ac3 引入的升级脚本不能替代完整历史库基线。禁止对存量库直接执行初始化脚本。
+- P1-01：connector profile 缺聚合 POM，Git 未跟踪 HttpConfigOption；默认构建不含此模块，独立测试不代表连接器集成通过。
+
+- 从干净 dev 创建本地分支。使用定向测试和本地缓存，不自动迁移业务库。历史报告见 ../REVIEW-3.0.1.md，旧结果不计作本版验收。

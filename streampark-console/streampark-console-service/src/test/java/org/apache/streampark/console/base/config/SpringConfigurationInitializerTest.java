@@ -69,7 +69,8 @@ class SpringConfigurationInitializerTest {
             .withProperty(KubernetesOptions.INGRESS_CLASS.key(), "internal-nginx")
             .withProperty("spring.unrelated.property", "must-not-leak");
 
-        Configuration configuration = new SpringConfigurationInitializer().initialize(environment);
+        Configuration configuration = new SpringConfigurationInitializer().publishOverrides(environment);
+        assertThat(GlobalConfiguration.current()).isSameAs(configuration);
 
         assertThat(configuration.get(HadoopOptions.KERBEROS_ENABLED)).isTrue();
         assertThat(System.getProperty(HadoopOptions.HADOOP_USER_NAME_PROPERTY))
