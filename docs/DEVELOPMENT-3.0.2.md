@@ -16,6 +16,16 @@
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
 |P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
 
+## 2026-12-14（第二轮：全量回归通过、JDK 21 与候选依赖验证、Spark 4 / Scala 2.13 分离构建）
+
+- **全量回归**：JDK 17 + Maven 3.8.4，`mvn -Pshaded install`（未跳过测试，Spotless、Checkstyle、RAT 全部开启）BUILD SUCCESS，33 个模块全部成功。common 147 项（1 跳过）、console 118 项（5 跳过），其余模块用例全通过，无失败项。
+- **Windows 用例兼容**：修复 4 个只在 Linux 主机成立的用例（`CommandUtilsTest` 用 `echo`、`PathUtilsTest` 建符号链接、`MavenToolTest` 未关闭 jar、`FlinkShimsProxyTest` 把 URL 路径当路径解析），Windows 上全量构建不再失败。
+- **P1-04 JDK 21 验证**：同一 reactor 在 JDK 21（`D:\code\tools\jdk-21.0.2`）下 BUILD SUCCESS，21 线可作为次要验证线。
+- **P1-03 候选依赖编译验证**（只覆盖属性、不改仓库版本）：HikariCP 4.0.3 + SLF4J 1.7.36 + Logback 1.2.12、Guava 33.4.8-jre、Hadoop 3.4.3，三项均为 33 模块 BUILD SUCCESS。
+- **P1-04 Spark 4 / Scala 2.13 分离验证**：把 Spark 模块的依赖坐标从写死的 `_2.12` 改为 `_${scala.binary.version}`，默认构建不变；随后以 `-Dspark.version=4.1.4 -Dscala.version=2.13.16 -Dscala.binary.version=2.13` 只构建 Spark 模块，BUILD SUCCESS。整仓切 2.13 会让 Flink 1.18 shims 无法解析（Flink 1.x 无 Scala 2.13 产物），因此 Spark 4 只能单独构建验证。
+- **P1-02 数据库复核**：PostgreSQL 16.16（`postgres:16-alpine`）执行 schema + data 成功，校验 1/97/124；pgJDBC 42.7.14 直连该实例成功。MySQL 侧 `mysql-connector-j:8.4.0` 直连服务端 8.4.13 成功，校验 1/97/124。PG 17/18 仍未验证：Docker Hub 不可达，本机只有 postgres:19 与 postgres:16-alpine 镜像。
+- **提交与推送**：本轮共 7 个提交（PyFlink 隔离与依赖锁、控制台指标与锁发布、HDFS 复制缺陷修复、Windows 用例兼容、shims 用例兼容、依赖矩阵文档、运维与恢复演练文档），已推送到 `origin/3.0.2`。
+
 ## 2026-12-14（续做：P2-02/P2-03 落地、P2-01 HDFS 真实验证、copyHdfs 缺陷修复）
 
 - **环境与构建**：JDK 17（`G:\Apps\jdk-17\jdk-17.0.21.1+2`）、Maven 3.8.4（wrapper 发行版）、本地仓库 `G:\code\streampark\.m2-repo`。Maven Central 直连只有几十 kB/s，改用阿里云镜像（仅本次会话的 settings 文件，未改动用户 `settings.xml`）。全量后端构建 33 模块 BUILD SUCCESS；前端用仓库内 node v20.19.0 + pnpm 10.33.0 离线重建成功。

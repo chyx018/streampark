@@ -39,7 +39,30 @@ Boot 版本由 `streampark-console-service/pom.xml` 引入 `spring-boot-dependen
 4. **Shiro 1.10.0 → 2.x**：会改变鉴权模型（`ShiroConfig`、`JWTUtil`、`ShiroRealm`、`@Permission`），按项目约定必须先决策再动，并回归团队权限隔离。
 5. **Protobuf 2.5.0**：版本过旧，来自 Hadoop 传递依赖；与 HBase/Hadoop 升级绑定，不能单独提升。
 
-## 4. 升级候选与验证方法
+## 4. 候选版本的编译级验证结果（2026-12-14）
+
+候选版本全部以属性覆盖的方式验证，没有改动仓库里的版本声明；每项都是完整 reactor 的构建：
+
+| 候选 | 覆盖参数 | 结果 |
+| --- | --- | --- |
+| HikariCP 4.0.3 / SLF4J 1.7.36 / Logback 1.2.12 | `-DhikariCP.version=4.0.3 -Dslf4j.version=1.7.36 -Dlogback.version=1.2.12` | BUILD SUCCESS（33 模块） |
+| Guava 33.4.8-jre | `-Dguava.version=33.4.8-jre` | BUILD SUCCESS（33 模块） |
+| Hadoop 3.4.3 | `-Dhadoop.version=3.4.3` | BUILD SUCCESS（33 模块） |
+| Spark 4.1.4 / Scala 2.13.16 | `-Dspark.version=4.1.4 -Dscala.version=2.13.16 -Dscala.binary.version=2.13` | BUILD SUCCESS（Spark 模块单独构建） |
+| JDK 21 | `JAVA_HOME=D:\code\tools\jdk-21.0.2` | BUILD SUCCESS（33 模块） |
+
+Spark 4 / Scala 2.13 的验证需要把 Spark 模块的依赖坐标从写死的 `_2.12` 改成 `_${scala.binary.version}`（`streampark-spark/pom.xml` 与 `streampark-spark-connector-kafka/pom.xml`）。默认值仍是 2.12，出包构建不受影响。整仓切到 2.13 会让 Flink 1.18 的 shims 依赖无法解析（Flink 1.x 没有 Scala 2.13 产物），因此 Spark 4 的验证必须只构建 Spark 模块。
+
+数据库侧的实测：
+
+| 组合 | 结果 |
+| --- | --- |
+| pgJDBC 42.7.14 → PostgreSQL 16.16 | 连接成功，t_user/t_menu/t_role_menu = 1/97/124 |
+| pgJDBC 42.7.14 → PostgreSQL 19 | schema 与 data 执行成功，1/97/124 |
+| `mysql-connector-j:8.4.0` → MySQL 8.4.13 | 连接成功，1/97/124 |
+| PostgreSQL 17 / 18 | 未验证：本机 Docker Hub 不可达，只有 postgres:19 与 postgres:16-alpine 镜像 |
+
+## 5. 升级候选与验证方法
 
 候选版本先以属性覆盖方式做编译级验证，不改动仓库文件：
 
@@ -52,7 +75,7 @@ Boot 版本由 `streampark-console-service/pom.xml` 引入 `spring-boot-dependen
 
 任何候选升级都必须落到 POM 并重跑：全量编译、common 与 console-service 测试、真实数据库连接与 HDFS 发布回滚验证。
 
-## 5. 依赖检查的固化方式
+## 6. 依赖检查的固化方式
 
 - 发布前执行 `mvn -Pshaded,webapp,dist -DskipTests clean install`，确认依赖解析版本与本文档矩阵一致。
 - 定期检查依赖版本漂移：核对根 POM 的版本属性与 Boot BOM 的偏差，偏差项在本文档登记，升级前走决策流程。
