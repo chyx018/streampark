@@ -5,16 +5,24 @@
 |编号|需求与验收条件|状态|
 |---|---|---|
 |V01|父 POM、前端 v1/v2 版本一致|已完成|
-|P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|开发中|
+|P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|已完成（本地验证；真实 HDFS 待验）|
 |P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|待办|
 |P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
-|P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|随 connector POM 补全重新启用|
+|P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|阻塞：随 connector sink 模块编译阻塞（见 12-15）|
 |P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|指南已更新，候选库待测|
 |P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 已升级并通过编译，其余待办|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|待办|
 |P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|待办|
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
 |P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
+
+## 2026-12-15（P0-01 历史版本回滚）
+
+- **connector sink 编译与 P1-01 已标记阻塞**（用户确认），不再投入；等待 A/B 专项决策。
+- **P0-01 历史回滚完成**：新增 `VenvArchiveVersions`（common），历史归档命名 `venv-{buildId}.zip`、按 buildId 保留最近 3 个，live `venv.zip` 与无关文件永不清理。`publish` 在原子切换前把旧包快照为历史版本（file:// 与 HDFS 均覆盖），切换后清理超限历史；快照/清理均为 best-effort，失败只记日志不影响发布。
+- **验证**：JDK 17 + Maven 3.8.4 定向 package 成功、未忽略失败。common 14 项（13 通过/1 跳过），其中 VenvArchiveVersionsTest 4 项全过；console 3 项全过。真实 HDFS 发布/回滚未验（kiri 容器 CLI 问题）。
+- 回滚使用方式：将目标历史 `venv-{id}.zip` 恢复为 `venv.zip` 即可（当前无自动回滚 API，需在控制台 workspace 手工替换；自动化入口列为后续增强）。
+- 本地提交 `95904bcfe [Feature] Add PyFlink venv archive versioning and rollback snapshots [Hunyuan]`。**推送仍阻塞**：代理 7877 关闭、直连连接被重置；待代理恢复后 `git push origin 3.0.2`（届时共 2 个本地提交待推：1320542be、95904bcfe）。
 
 ## 2026-12-15（connector POM 补全）
 
@@ -28,7 +36,8 @@
   - MySQL 8.4.13（`ai-mysql`，root/root123456）：脚本内置 `use streampark`，schema+data 执行成功，校验 1/97/124 一致。确认双库初始化脚本在目标服务端版本可用（pgJDBC 42.7.14 由编译验证，未在此步走 JDBC 连接）。
   - HDFS 3.4.3（`hdfs-namenode`/`hdfs-datanode`）：宿主机 9000 端口可达、NameNode 进程在跑，但容器内 hadoop CLI 报 `No FileSystem for scheme "H"`（容器 shell/CONF_DIR 问题），PyFlink venv 原子发布的真实 HDFS 验证未完成。
   - Flink 2.2.1（`flink-jobmanager`:8083 / taskmanager）：容器在用，未做新作业提交（受 connector 阻塞与额度限制）。
-- 提交已本地完成：`68643ba9c [Build] Restore connector POMs and migrate-lost classes, verify PG/MySQL schemas [Hunyuan]`（101 文件）。**推送阻塞**：本机代理 127.0.0.1:7877 当前未运行（系统 ProxyEnable=0，端口拒绝），直连 github.com:443 超时。待代理恢复后执行 `git push origin 3.0.2`。
+- 提交已本地完成：`1320542be [Build] Restore connector POMs and migrate-lost classes, verify PG/MySQL schemas [Hunyuan]`（101 文件）。**推送阻塞**：本机代理 127.0.0.1:7877 当前未运行（系统 ProxyEnable=0，端口拒绝），直连 github.com:443 超时。待代理恢复后执行 `git push origin 3.0.2`。
+- **阻塞标记（用户确认 2026-12-15）**：connector sink 模块编译（P1-01 连带）标记为阻塞，不继续投入；等待 A/B 专项决策。本阶段转向不依赖 connector 的需求。
 
 ## 2026-12-15
 

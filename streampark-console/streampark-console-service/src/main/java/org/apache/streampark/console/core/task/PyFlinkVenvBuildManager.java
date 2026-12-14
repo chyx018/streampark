@@ -20,8 +20,10 @@ package org.apache.streampark.console.core.task;
 import org.apache.streampark.common.configuration.Workspace;
 import org.apache.streampark.common.fs.FsOperator;
 import org.apache.streampark.common.util.AssertUtils;
+import org.apache.streampark.common.util.HdfsUtils;
 import org.apache.streampark.common.util.PyFlinkEnvBuilder;
 import org.apache.streampark.common.util.PyFlinkEnvUtils;
+import org.apache.streampark.common.util.VenvArchiveVersions;
 import org.apache.streampark.console.core.request.flink.PyFlinkBuildRequest;
 
 import lombok.Getter;
@@ -163,6 +165,7 @@ public class PyFlinkVenvBuildManager {
                 // partially written archive.
                 Path target = Paths.get(URI.create(remote));
                 Files.createDirectories(target.getParent());
+                snapshotLocalPrevious(target, status.getId());
                 Path temp = Files.createTempFile(target.getParent(), "venv-", ".zip.tmp");
                 try {
                     Files.copy(localArchive, temp, StandardCopyOption.REPLACE_EXISTING);
@@ -176,9 +179,11 @@ public class PyFlinkVenvBuildManager {
                 } finally {
                     Files.deleteIfExists(temp);
                 }
+                pruneLocalHistory(target.getParent());
             } else {
                 FsOperator hdfs = FsOperator.hdfs();
                 hdfs.mkdirsIfNotExists(Workspace.REMOTE.python);
+                snapshotHdfsPrevious(hdfs, remote, status.getId());
                 String temp = remote + ".tmp-" + java.util.UUID.randomUUID();
                 try {
                     hdfs.upload(localArchive.toString(), temp, false, false);
@@ -193,6 +198,7 @@ public class PyFlinkVenvBuildManager {
                     }
                     throw failure;
                 }
+                pruneHdfsHistory(hdfs);
             }
             status.published(remote);
             status.append("Archive published: " + remote);
@@ -201,6 +207,69 @@ public class PyFlinkVenvBuildManager {
             status.publishFailed(String.valueOf(t.getMessage()));
             status.append("Publishing failed: " + t.getMessage()
                 + " (deployments that read the remote workspace need the archive there)");
+        }
+    }
+
+    /** Best-effort snapshot of the live local archive before an atomic replacement. */
+    private void snapshotLocalPrevious(Path target, long buildId) {
+        if (!Files.exists(target)) {
+            return;
+        }
+        try {
+            Path history = target.resolveSibling(VenvArchiveVersions.historyName(buildId));
+            Files.copy(target, history, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            log.warn("Failed to snapshot previous local venv archive next to {}", target, e);
+        }
+    }
+
+    /** Best-effort snapshot of the live HDFS archive before an atomic replacement. */
+    private void snapshotHdfsPrevious(FsOperator hdfs, String remote, long buildId) {
+        if (!hdfs.exists(remote)) {
+            return;
+        }
+        try {
+            String history = Workspace.REMOTE.python + "/" + VenvArchiveVersions.historyName(buildId);
+            hdfs.copy(remote, history, false, true);
+        } catch (Exception e) {
+            log.warn("Failed to snapshot previous HDFS venv archive at {}", remote, e);
+        }
+    }
+
+    /** Remove local history beyond the retention limit; never touch the live archive. */
+    private void pruneLocalHistory(Path directory) {
+        try (java.util.stream.Stream<Path> paths = Files.list(directory)) {
+            List<String> names = new ArrayList<>();
+            paths.filter(Files::isRegularFile)
+                .forEach(path -> names.add(path.getFileName().toString()));
+            for (String name : VenvArchiveVersions.expired(names, VenvArchiveVersions.DEFAULT_KEEP)) {
+                try {
+                    Files.deleteIfExists(directory.resolve(name));
+                } catch (Exception e) {
+                    log.warn("Failed to delete old local venv archive {}", name, e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to prune local venv history in {}", directory, e);
+        }
+    }
+
+    /** Remove HDFS history beyond the retention limit; never touch the live archive. */
+    private void pruneHdfsHistory(FsOperator hdfs) {
+        try {
+            List<String> names = new ArrayList<>();
+            for (org.apache.hadoop.fs.FileStatus file : HdfsUtils.list(Workspace.REMOTE.python)) {
+                names.add(file.getPath().getName());
+            }
+            for (String name : VenvArchiveVersions.expired(names, VenvArchiveVersions.DEFAULT_KEEP)) {
+                try {
+                    hdfs.delete(Workspace.REMOTE.python + "/" + name);
+                } catch (Exception e) {
+                    log.warn("Failed to delete old HDFS venv archive {}", name, e);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to prune HDFS venv history in {}", Workspace.REMOTE.python, e);
         }
     }
 
