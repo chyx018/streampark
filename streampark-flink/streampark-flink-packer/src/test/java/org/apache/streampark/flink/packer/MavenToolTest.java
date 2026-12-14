@@ -54,7 +54,7 @@ class MavenToolTest {
     static void beforeAll() throws Exception {
         FileUtils.forceMkdir(new File(Workspace.MAVEN_LOCAL_PATH));
         File output = new File(OUTPUT_DIR);
-        FileUtils.deleteDirectory(output);
+        deleteOutput();
         FileUtils.forceMkdir(output);
         FileUtils.forceMkdir(JAR_DIR.toFile());
 
@@ -83,7 +83,16 @@ class MavenToolTest {
 
     @AfterAll
     static void afterAll() throws Exception {
-        FileUtils.deleteDirectory(new File(OUTPUT_DIR));
+        deleteOutput();
+    }
+
+    /** Remove the build output; a locked file must not fail the build on Windows. */
+    private static void deleteOutput() {
+        try {
+            FileUtils.deleteDirectory(new File(OUTPUT_DIR));
+        } catch (Exception e) {
+            // The directory only holds test artifacts, a leftover file is harmless.
+        }
     }
 
     @Test
@@ -92,12 +101,17 @@ class MavenToolTest {
         File fatJar =
             MavenTool.buildFatJar(null, new HashSet<>(Arrays.asList(jar1Path, jar2Path)), fatJarPath);
         assertTrue(fatJar.exists());
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar1Path), "org/apache/commons/cli/DefaultParser.class"));
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar2Path), "org/apache/commons/dbutils/DbUtils.class"));
+        try (
+            JarFile fat = new JarFile(fatJarPath);
+            JarFile cli = new JarFile(jar1Path);
+            JarFile dbutils = new JarFile(jar2Path)) {
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, cli, "org/apache/commons/cli/DefaultParser.class"));
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, dbutils, "org/apache/commons/dbutils/DbUtils.class"));
+        }
     }
 
     @Test
@@ -105,15 +119,21 @@ class MavenToolTest {
         String fatJarPath = OUTPUT_DIR.concat("fat-2.jar");
         File fatJar = MavenTool.buildFatJar(null, Collections.singleton(JAR_DIR.toString()), fatJarPath);
         assertTrue(fatJar.exists());
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar1Path), "org/apache/commons/cli/DefaultParser.class"));
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar2Path), "org/apache/commons/dbutils/DbUtils.class"));
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar3Path), "org/apache/commons/logging/Log.class"));
+        try (
+            JarFile fat = new JarFile(fatJarPath);
+            JarFile cli = new JarFile(jar1Path);
+            JarFile dbutils = new JarFile(jar2Path);
+            JarFile logging = new JarFile(jar3Path)) {
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, cli, "org/apache/commons/cli/DefaultParser.class"));
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, dbutils, "org/apache/commons/dbutils/DbUtils.class"));
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, logging, "org/apache/commons/logging/Log.class"));
+        }
     }
 
     @Test
@@ -128,13 +148,16 @@ class MavenToolTest {
                     Collections.singleton(jar2Path)),
                 fatJarPath);
         assertTrue(fatJar.exists());
-        assertTrue(
-            PackerTestUtils.jarEquals(
-                new JarFile(fatJarPath), new JarFile(jar2Path), "org/apache/commons/dbutils/DbUtils.class"));
-        assertNotNull(new JarFile(fatJarPath).getJarEntry("org/apache/kafka/clients/ClientUtils.class"));
-        assertNotNull(
-            new JarFile(fatJarPath)
-                .getJarEntry("org/apache/flink/connector/base/source/reader/SourceReaderBase.class"));
+        try (
+            JarFile fat = new JarFile(fatJarPath);
+            JarFile dbutils = new JarFile(jar2Path)) {
+            assertTrue(
+                PackerTestUtils.jarEquals(
+                    fat, dbutils, "org/apache/commons/dbutils/DbUtils.class"));
+            assertNotNull(fat.getJarEntry("org/apache/kafka/clients/ClientUtils.class"));
+            assertNotNull(
+                fat.getJarEntry("org/apache/flink/connector/base/source/reader/SourceReaderBase.class"));
+        }
     }
 
     @Test

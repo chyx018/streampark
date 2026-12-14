@@ -17,9 +17,11 @@
 
 package org.apache.streampark.common.util;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -70,7 +72,14 @@ class PathUtilsTest {
     @Test
     void rejectSymlinkOutsideRoot() throws Exception {
         Path outside = Files.createFile(outsideDirectory.resolve("linked-target.yaml"));
-        Path link = Files.createSymbolicLink(directory.resolve("linked.yaml"), outside);
+        Path link;
+        try {
+            link = Files.createSymbolicLink(directory.resolve("linked.yaml"), outside);
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            // Windows only allows symbolic links with elevated privileges.
+            Assumptions.assumeTrue(false, "symbolic links are not permitted on this platform");
+            return;
+        }
 
         assertThatThrownBy(() -> PathUtils.resolveChild(directory, link.toString()))
             .isInstanceOf(java.io.IOException.class)

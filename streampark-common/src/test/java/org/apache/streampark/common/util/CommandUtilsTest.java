@@ -28,19 +28,24 @@ class CommandUtilsTest {
 
     @Test
     void executeSingleCommand() throws Exception {
-        CommandUtils.CommandResult result = CommandUtils.execute("echo Hello");
+        CommandUtils.CommandResult result = CommandUtils.execute(echo("Hello"));
         assertEquals(0, result.code);
-        assertEquals("Hello\n", result.output);
+        assertEquals("Hello", result.output.trim());
     }
 
     @Test
     void executeMultipleCommands() throws Exception {
-        String directory = System.getProperty("temp.dir");
+        String directory = System.getProperty("java.io.tmpdir");
         ArrayList<String> commands = new ArrayList<>();
-        commands.add("echo 'Hello'");
-        commands.add("echo 'World'");
+        commands.add(echo("Hello"));
+        commands.add(echo("World"));
         Consumer<String> outputConsumer = System.out::println;
         int exitCode = CommandUtils.execute(directory, commands, outputConsumer);
         assertEquals(0, exitCode);
+    }
+
+    /** Windows has no echo executable, the command needs the command interpreter. */
+    private static String echo(String text) {
+        return Utils.isWindows() ? "cmd /c echo " + text : "echo " + text;
     }
 }
