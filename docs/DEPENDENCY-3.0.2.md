@@ -10,13 +10,13 @@ Boot 版本由 `streampark-console-service/pom.xml` 引入 `spring-boot-dependen
 
 | 组件 | 仓库锁定 | Boot 2.7.11 BOM | 判定 |
 | --- | --- | --- | --- |
-| HikariCP | 3.4.5 | 4.0.3 | 仓库低于 BOM，缺少 4.x 的修复 |
+| HikariCP | 4.0.3 | 4.0.3 | 已与 BOM 对齐（2026-12-15 升级并回归通过） |
 | Jackson | 2.13.5 | 2.13.5 | 一致 |
-| SLF4J | 1.7.32 | 1.7.36 | 仓库低于 BOM |
-| Logback | 1.2.11 | 1.2.12 | 仓库低于 BOM |
+| SLF4J | 1.7.36 | 1.7.36 | 已与 BOM 对齐 |
+| Logback | 1.2.12 | 1.2.12 | 已与 BOM 对齐 |
 | MySQL 驱动 | `com.mysql:mysql-connector-j:8.4.0` | 8.0.33 | 仓库高于 BOM，已对 8.4.13 服务端实测 |
 | PostgreSQL 驱动 | 42.7.14 | 42.3.8 | 仓库高于 BOM，已对 PG19 schema 实测 |
-| Guava | 30.0-jre | 不管理 | 候选 33.x（P2-01） |
+| Guava | 33.4.8-jre | 不管理 | 已升级到 33.x（P2-01 候选已落地） |
 | Hadoop | 3.3.5（hadoop-client-api/runtime） | 不管理 | 候选 3.4.x（P2-01） |
 | Protobuf | 2.5.0 | 不管理 | Hadoop 传递依赖，需核对 |
 | MyBatis-Plus | 3.5.3.1 | 不管理 | 候选 3.5.x 较新小版本 |
@@ -33,8 +33,8 @@ Boot 版本由 `streampark-console-service/pom.xml` 引入 `spring-boot-dependen
 
 ## 3. 风险点
 
-1. **HikariCP 3.4.5 低于 BOM 的 4.0.3**：Boot 2.7 自身以 4.0.3 为基线，仓库锁在 3.x 会失去上游修复，且与 `spring-boot-starter-jdbc` 的默认行为不一致。
-2. **SLF4J / Logback 略低于 BOM**：1.7.32 / 1.2.11 与 1.7.36 / 1.2.12 差距很小，属于同补丁线，升级风险低。
+1. **HikariCP**：已从 3.4.5 升到 BOM 的 4.0.3，Boot 2.7 自身以 4.0.3 为基线，升级后与 `spring-boot-starter-jdbc` 的默认行为一致；4.x 要求 JDK 11+，与 JDK 17 主线兼容。
+2. **SLF4J / Logback**：已从 1.7.32 / 1.2.11 升到 BOM 的 1.7.36 / 1.2.12，属于同补丁线；注意 `streampark-shaded-slf4j` 会把 slf4j 重定位打包，版本升级会同时影响该模块。
 3. **MyBatis-Plus 3.5.3.1**：3.5.x 后续小版本包含分页插件与多租户相关修复，需单独回归 mapper 行为。
 4. **Shiro 1.10.0 → 2.x**：会改变鉴权模型（`ShiroConfig`、`JWTUtil`、`ShiroRealm`、`@Permission`），按项目约定必须先决策再动，并回归团队权限隔离。
 5. **Protobuf 2.5.0**：版本过旧，来自 Hadoop 传递依赖；与 HBase/Hadoop 升级绑定，不能单独提升。
@@ -79,3 +79,29 @@ Spark 4 / Scala 2.13 的验证需要把 Spark 模块的依赖坐标从写死的 
 
 - 发布前执行 `mvn -Pshaded,webapp,dist -DskipTests clean install`，确认依赖解析版本与本文档矩阵一致。
 - 定期检查依赖版本漂移：核对根 POM 的版本属性与 Boot BOM 的偏差，偏差项在本文档登记，升级前走决策流程。
+
+## 7. 已落地的升级（2026-12-15）
+
+用户决策：P1-03 的范围选「升级非鉴权类依赖并重跑全量构建」，鉴权模型（Shiro 2 / Spring Security）不在本次范围内。
+
+| 组件 | 升级前 | 升级后 | 来源 |
+| --- | --- | --- | --- |
+| HikariCP | 3.4.5 | 4.0.3 | Boot 2.7.11 BOM |
+| SLF4J | 1.7.32 | 1.7.36 | Boot 2.7.11 BOM |
+| Logback | 1.2.11 | 1.2.12 | Boot 2.7.11 BOM |
+| Guava | 30.0-jre | 33.4.8-jre | P2-01 候选 |
+
+验证：
+
+- JDK 17 + Maven 3.8.4，`mvn -Pshaded install`（测试、Spotless、Checkstyle、RAT 全开）BUILD SUCCESS，33 个模块，console 123 项用例 0 失败（5 跳过）。
+- 出包 `mvn -Pshaded,webapp,dist -DskipTests clean install` 成功，控制台以新依赖启动并完成登录与鉴权接口冒烟。
+
+仍然是候选、没有落到 POM 的版本：
+
+| 组件 | 候选 | 为什么没落地 |
+| --- | --- | --- |
+| Hadoop | 3.4.3 | 会替换发行包里的 `hadoop-client-api/runtime`，需要连同 HDFS 发布回滚一起回归，不属于「非鉴权类的小版本对齐」 |
+| MyBatis-Plus | 3.5.x 较新小版本 | 当前 3.5.3.1 已满足 3.5.x 范围，升级需要单独回归 mapper、分页与多租户行为 |
+| Shiro | 2.x | 鉴权模型变更，按项目约定需要专项决策与团队权限回归 |
+
+出包注意：发行包由 `streampark-console-service/target/apache-streampark-3.0.2-SNAPSHOT-bin` 装配而来，目录不会被自动清空。不带 `clean` 重新出包时，上一版的依赖 jar（例如旧的 guava、HikariCP、slf4j-api）会残留在 `lib/` 并被打进发行包，形成同包多版本。**出包必须带 `clean`**，出包后核对 `lib/` 里每个依赖只有一个版本。

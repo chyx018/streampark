@@ -10,7 +10,7 @@
 |P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
 |P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|已下线：上游 #4432 已删除全部 connector 模块，本 fork 跟随上游删除孤儿 connector 源码（用户决策 2026-12-15 路线 A），该能力在 3.0.x 不再存在|
 |P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG17/18 待测|
-|P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 42.7.14、MySQL 8.4.0 已升级+真实连接验证；其余待办|
+|P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|HikariCP 4.0.3、SLF4J 1.7.36、Logback 1.2.12、Guava 33.4.8-jre 已落到 POM 并全量回归 + 真机冒烟通过；pgJDBC 42.7.14 / MySQL 8.4.0 已实测；Shiro 2 鉴权模型按用户决策（路线 B）本轮不评估；MyBatis-Plus 仍为 3.5.3.1（已是 3.5.x），升级需单独回归 mapper 行为|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|构建验证已完成（JDK17/JDK21 全绿、Spark 4/2.13 分离构建通过、发行包含 1.18~2.3 全部 shim）；引擎侧作业提交/停止/恢复未验|
 |P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|真实 HDFS 3.4.3 发布/回滚 6 项校验通过（并修复 copyHdfs 缺陷）；Hadoop 3.4.3、Guava 33 仅编译级候选验证；YARN 未验|
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|已完成（隔离、依赖锁、原子发布、归档版本与回滚快照，15 项新测试通过）|
@@ -121,4 +121,12 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - **P1-01 下线**：删除 `streampark-flink/streampark-flink-connector` 整棵孤儿源码树（12 个模块、105 个受版本控制的文件，含 base/http/clickhouse/doris/hbase/elasticsearch/influx/jdbc/kafka/mongo/redis），移除 `streampark-flink/pom.xml` 中指向该目录的 `connector` profile，并清理根 POM 中只服务于这些模块的属性 `flink.connector.version`、`flink.elasticserch.connector.version`。
   - 这些模块在 fork 里是 Scala→Java 迁移生成的孤儿代码：`connector-base` 能单独编译，但 14 个 sink/source 类 import 了上游已从 reactor 移除的 `streampark-flink-core` 的 `StreamingContext`，默认构建不含它们，永远不参与编译与出包。
   - 后果：HTTP Connector 的 2xx 成功码语义随模块一并下线，3.0.x 不再提供该能力；需要时必须重新引入 connector 模块（等价于重做 V2 API 迁移），不能只改一行判定。
+
+## 2026-12-14（第五轮：P1-03 非鉴权类依赖升级落地）
+
+- **P1-03 升级**：按用户决策（路线 B），把已验证的非鉴权类候选落到根 POM：HikariCP 3.4.5 → 4.0.3、SLF4J 1.7.32 → 1.7.36、Logback 1.2.11 → 1.2.12、Guava 30.0-jre → 33.4.8-jre。Hadoop 3.4.3、MyBatis-Plus 较新小版本、Shiro 2 未落地，分别需要 HDFS 回归、mapper 回归或鉴权模型专项决策。
+- **全量回归**：JDK 17 + Maven 3.8.4，`mvn -Pshaded install`（测试、Spotless、Checkstyle、RAT 全开）BUILD SUCCESS，33 模块，console 123 项用例 0 失败（5 跳过）。
+- **出包**：`mvn -Pshaded,webapp,dist -DskipTests clean install` 成功，产出 `dist/apache-streampark-3.0.2-SNAPSHOT-bin.tar.gz`（533 MB）。核对包内 `lib/` 只有单一版本：guava-33.4.8-jre、HikariCP-4.0.3、slf4j-api-1.7.36、logback-classic-1.2.12。
+- **真机冒烟**（新包 + MySQL 8.4.13）：控制台启动成功，横幅打印 `Version: 3.0.2-SNAPSHOT`、`Local: http://localhost:10002`；HikariCP 4.0.3 连接池正常（指标 `db.pool.total=10`）；首页 200，`POST /passport/signin` 签发 token，带 token 的 `POST /user/list` 返回用户数据。
+- **出包坑位（重要）**：装配目录 `streampark-console-service/target/apache-streampark-3.0.2-SNAPSHOT-bin` 不会被自动清空，不带 `clean` 重新出包时上一版的依赖 jar 会残留在 `lib/` 并被打进发行包，出现同包多版本（本次实测到 guava 30 与 33、HikariCP 3 与 4 同时存在）。**出包必须带 `clean`**，出包后核对 `lib/` 每个依赖只有一个版本。
 - **验证**：删除后默认 reactor 仍为 33 个模块，JDK 17 + Maven 3.8.4 的 `mvn -Pshaded install`（测试、Spotless、Checkstyle、RAT 全开）BUILD SUCCESS，console 123 项用例 0 失败（5 跳过）。
