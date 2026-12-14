@@ -72,7 +72,13 @@ public class FormOrJsonArgumentResolver implements HandlerMethodArgumentResolver
                 throw new ApiAlertException(
                     "Request DTO must have a no-arg constructor for form binding: " + targetType.getName(), e);
             }
-            ServletRequestDataBinder binder = new ServletRequestDataBinder(target, parameter.getParameterName());
+            // Framework 7 rejects a binding error when the binder has no object name, and the
+            // parameter name is null unless the compiler keeps it.
+            String objectName = parameter.getParameterName();
+            if (objectName == null) {
+                objectName = StringUtils.uncapitalize(targetType.getSimpleName());
+            }
+            ServletRequestDataBinder binder = new ServletRequestDataBinder(target, objectName);
             binder.bind(request);
             if (binder.getBindingResult().hasErrors()) {
                 throw new BindException(binder.getBindingResult());

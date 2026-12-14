@@ -17,6 +17,7 @@
 
 package org.apache.streampark.console.base.web;
 
+import org.apache.streampark.console.core.request.resource.ResourceCreateRequest;
 import org.apache.streampark.console.system.request.team.TeamCreateRequest;
 
 import jakarta.validation.Validation;
@@ -24,9 +25,11 @@ import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.validation.BindException;
 import org.springframework.web.context.request.ServletWebRequest;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class FormOrJsonArgumentResolverTest {
@@ -72,8 +75,32 @@ class FormOrJsonArgumentResolverTest {
         assertEquals("demo", dto.getTeamName());
     }
 
+    @Test
+    void shouldReportTypeMismatchAsBindError() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContentType("application/x-www-form-urlencoded");
+        request.addParameter("teamId", "not-a-number");
+        request.addParameter("resource", "demo.jar");
+
+        org.springframework.core.MethodParameter parameter =
+            new org.springframework.core.MethodParameter(FormOrJsonArgumentResolverTest.class.getDeclaredMethod(
+                "sampleResource", ResourceCreateRequest.class), 0);
+
+        // The binder object name is null unless the compiler keeps parameter names, and
+        // Framework 7 rejects that as soon as it has to record a binding error.
+        assertThatThrownBy(() -> resolver.resolveArgument(
+            parameter, null, new ServletWebRequest(request), null))
+                .isInstanceOf(BindException.class)
+                .hasMessageContaining("teamId");
+    }
+
     @SuppressWarnings({"java:S1144", "java:S1172"})
     private void sample(@FormOrJson TeamCreateRequest request) {
+        // referenced reflectively by resolveArgument tests
+    }
+
+    @SuppressWarnings({"java:S1144", "java:S1172"})
+    private void sampleResource(@FormOrJson ResourceCreateRequest request) {
         // referenced reflectively by resolveArgument tests
     }
 }
