@@ -23,8 +23,8 @@ import org.apache.streampark.console.core.bean.OpenAPISchema;
 
 import org.apache.commons.lang3.StringUtils;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;

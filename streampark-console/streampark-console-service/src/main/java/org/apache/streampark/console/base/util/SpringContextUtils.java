@@ -17,13 +17,12 @@
 
 package org.apache.streampark.console.base.util;
 
+import jakarta.annotation.Nonnull;
 import org.springframework.beans.BeansException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.support.AbstractApplicationContext;
 import org.springframework.stereotype.Component;
-
-import javax.annotation.Nonnull;
 
 import java.lang.annotation.Annotation;
 import java.util.Map;

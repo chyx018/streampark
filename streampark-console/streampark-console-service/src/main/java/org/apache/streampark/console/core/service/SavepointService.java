@@ -23,9 +23,8 @@ import org.apache.streampark.console.core.entity.FlinkApplication;
 import org.apache.streampark.console.core.entity.FlinkSavepoint;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.service.IService;
-
-import javax.annotation.Nullable;
+import com.baomidou.mybatisplus.spring.service.IService;
+import jakarta.annotation.Nullable;
 
 public interface SavepointService extends IService<FlinkSavepoint> {
 

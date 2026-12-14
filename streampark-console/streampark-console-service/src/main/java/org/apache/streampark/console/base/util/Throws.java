@@ -23,8 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-
-import javax.annotation.Nonnull;
+import jakarta.annotation.Nonnull;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;

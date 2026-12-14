@@ -32,14 +32,13 @@ import org.apache.streampark.console.core.request.spark.SparkEnvValidityRequest;
 import org.apache.streampark.console.core.response.spark.SparkEnvResponse;
 import org.apache.streampark.console.core.service.SparkEnvService;
 
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import javax.validation.Valid;
 
 import java.io.IOException;
 import java.util.List;

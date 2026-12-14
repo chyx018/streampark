@@ -17,10 +17,9 @@
 
 package org.apache.streampark.console.core.request.common;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotNull;
 
 /**
  * Team-scoped query carrying an explicit {@code appId} (distinct from {@link IdRequest#id}).

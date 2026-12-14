@@ -24,7 +24,7 @@ import org.apache.streampark.console.core.entity.FlinkApplicationBackup;
 import org.apache.streampark.console.core.entity.FlinkSql;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /** Interface representing a service for application backup operations. */
 public interface FlinkApplicationBackupService extends IService<FlinkApplicationBackup> {

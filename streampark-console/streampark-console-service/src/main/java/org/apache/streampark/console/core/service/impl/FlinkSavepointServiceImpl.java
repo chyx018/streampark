@@ -59,18 +59,17 @@ import org.apache.flink.configuration.RestOptions;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.google.common.annotations.VisibleForTesting;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import tools.jackson.core.JacksonException;
 
 import java.net.URI;
 import java.util.Date;
@@ -382,7 +381,7 @@ public class FlinkSavepointServiceImpl extends ServiceImpl<FlinkSavepointMapper,
      */
     @VisibleForTesting
     @Nullable
-    public String getSavepointFromDeployLayer(FlinkApplication application) throws JsonProcessingException {
+    public String getSavepointFromDeployLayer(FlinkApplication application) throws JacksonException {
         if (!FlinkDeployMode.isRemoteMode(application.getDeployMode())) {
             FlinkEnv flinkEnv = flinkEnvService.getById(application.getVersionId());
             return FlinkEnvUtils.configuration(flinkEnv).get(SAVEPOINT_DIRECTORY.key());

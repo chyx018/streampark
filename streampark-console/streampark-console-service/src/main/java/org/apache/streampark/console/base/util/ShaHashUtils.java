@@ -18,7 +18,6 @@
 package org.apache.streampark.console.base.util;
 
 import org.apache.shiro.crypto.hash.Sha256Hash;
-import org.apache.shiro.util.ByteSource;
 
 import java.util.Random;
 
@@ -37,7 +36,7 @@ public final class ShaHashUtils {
      * @return
      */
     public static String encrypt(String salt, String password) {
-        return new Sha256Hash(password, ByteSource.Util.bytes(salt), 1024).toHex();
+        return new Sha256Hash(password, salt.getBytes(), 1024).toHex();
     }
 
     public static String getRandomSalt() {

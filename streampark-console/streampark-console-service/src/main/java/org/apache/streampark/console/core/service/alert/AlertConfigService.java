@@ -22,7 +22,7 @@ import org.apache.streampark.console.base.exception.AlertException;
 import org.apache.streampark.console.core.entity.AlertConfig;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /** This interface defines operations related to alarm configuration. */
 public interface AlertConfigService extends IService<AlertConfig> {

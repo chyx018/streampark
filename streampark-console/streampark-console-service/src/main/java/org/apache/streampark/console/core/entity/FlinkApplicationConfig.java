@@ -48,7 +48,7 @@ public class FlinkApplicationConfig {
     /** default version: 1 */
     private Integer version = 1;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String content;
 
     private Date createTime;

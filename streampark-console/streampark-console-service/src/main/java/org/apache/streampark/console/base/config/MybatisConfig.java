@@ -17,7 +17,6 @@
 
 package org.apache.streampark.console.base.config;
 
-import org.apache.streampark.console.base.mybatis.interceptor.PaginationInterceptor;
 import org.apache.streampark.console.base.mybatis.interceptor.PostgreSQLPrepareInterceptor;
 import org.apache.streampark.console.base.mybatis.interceptor.PostgreSQLQueryInterceptor;
 
@@ -26,11 +25,12 @@ import org.apache.ibatis.mapping.VendorDatabaseIdProvider;
 import org.apache.ibatis.type.JdbcType;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusProperties;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusPropertiesCustomizer;
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -46,7 +46,7 @@ public class MybatisConfig {
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new PaginationInterceptor());
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor());
         return interceptor;
     }
 
@@ -81,12 +81,12 @@ public class MybatisConfig {
     public MybatisPlusPropertiesCustomizer mybatisPlusPropertiesCustomizer() {
         return properties -> {
             properties.setTypeAliasesPackage("org.apache.streampark.console.*.entity");
-            properties.setTypeEnumsPackage("org.apache.streampark.console.*.enums");
             properties.setMapperLocations(new String[]{"classpath:mapper/*/*.xml"});
-            MybatisConfiguration mybatisConfiguration = new MybatisConfiguration();
-            mybatisConfiguration.setJdbcTypeForNull(JdbcType.NULL);
-            properties.setConfiguration(mybatisConfiguration);
-            GlobalConfig globalConfig = GlobalConfigUtils.getGlobalConfig(mybatisConfiguration);
+            MybatisPlusProperties.CoreConfiguration coreConfig = new MybatisPlusProperties.CoreConfiguration();
+            coreConfig.setJdbcTypeForNull(JdbcType.NULL);
+            properties.setConfiguration(coreConfig);
+            GlobalConfig globalConfig =
+                GlobalConfigUtils.getGlobalConfig(new com.baomidou.mybatisplus.core.MybatisConfiguration());
             GlobalConfig.DbConfig dbConfig = globalConfig.getDbConfig();
             dbConfig.setIdType(IdType.AUTO);
             // close mybatis-plus banner

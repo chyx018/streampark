@@ -45,8 +45,8 @@ import org.apache.streampark.flink.packer.pipeline.PipelineSnapshot;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import org.slf4j.Logger;
+import tools.jackson.core.JacksonException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -240,7 +240,7 @@ public final class ApplicationBuildPipelineUtils {
                                             mvnArtifacts,
                                             jarLibs,
                                             resourceService.getById(resourceIdInGroup)));
-                            } catch (JsonProcessingException e) {
+                            } catch (JacksonException e) {
                                 throw new ApiAlertException("Parse resource group failed.", e);
                             }
                         }

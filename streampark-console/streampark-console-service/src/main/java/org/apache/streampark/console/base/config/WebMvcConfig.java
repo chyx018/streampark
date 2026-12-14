@@ -20,9 +20,6 @@ package org.apache.streampark.console.base.config;
 import org.apache.streampark.console.base.interceptor.UploadFileTypeInterceptor;
 import org.apache.streampark.console.base.web.FormOrJsonArgumentResolver;
 
-import com.fasterxml.jackson.databind.Module;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,6 +33,9 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import tools.jackson.databind.JacksonModule;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.ToStringSerializer;
 
 import java.util.List;
 
@@ -82,7 +82,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
     @Bean
-    public Module jacksonModule() {
+    public JacksonModule jacksonModule() {
         SimpleModule module = new SimpleModule();
         module.addSerializer(Long.class, ToStringSerializer.instance);
         module.addSerializer(Long.TYPE, ToStringSerializer.instance);

@@ -25,9 +25,9 @@ import org.apache.streampark.console.base.util.WebUtils;
 import org.apache.streampark.flink.packer.maven.Artifact;
 import org.apache.streampark.flink.packer.maven.DependencyInfo;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.Getter;
 import lombok.SneakyThrows;
+import tools.jackson.core.type.TypeReference;
 
 import java.io.File;
 import java.util.Collections;

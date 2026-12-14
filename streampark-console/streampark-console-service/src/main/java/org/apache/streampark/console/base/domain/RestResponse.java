@@ -17,9 +17,8 @@
 
 package org.apache.streampark.console.base.domain;
 
+import jakarta.validation.constraints.NotNull;
 import org.slf4j.helpers.MessageFormatter;
-
-import javax.validation.constraints.NotNull;
 
 import java.util.HashMap;
 

@@ -24,7 +24,7 @@ import org.apache.streampark.console.core.bean.SenderEmail;
 import org.apache.streampark.console.core.entity.Setting;
 import org.apache.streampark.console.core.enums.EngineTypeEnum;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

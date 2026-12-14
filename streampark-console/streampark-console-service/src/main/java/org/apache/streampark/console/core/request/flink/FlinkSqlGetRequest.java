@@ -19,10 +19,9 @@ package org.apache.streampark.console.core.request.flink;
 
 import org.apache.streampark.console.core.request.common.AppTeamQueryRequest;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotBlank;
 
 /**
  * Request body for {@code POST /flink/sql/get}.

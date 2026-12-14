@@ -17,10 +17,9 @@
 
 package org.apache.streampark.console.core.request.project;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotNull;
 
 /** Request body for {@code POST /project/update}. */
 @Getter

@@ -19,10 +19,9 @@ package org.apache.streampark.console.system.request.member;
 
 import org.apache.streampark.console.core.request.common.TeamScopedIdRequest;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotNull;
 
 /** Request body for {@code PUT /member/update}. */
 @Getter

@@ -32,7 +32,7 @@ import org.apache.shiro.subject.Subject;
 
 import io.buji.pac4j.subject.Pac4jPrincipal;
 import lombok.extern.slf4j.Slf4j;
-import org.pac4j.core.profile.CommonProfile;
+import org.pac4j.core.profile.UserProfile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
@@ -79,7 +79,7 @@ public class SsoController {
         PrincipalCollection principals = subject.getPrincipals();
         Pac4jPrincipal principal = principals.oneByType(Pac4jPrincipal.class);
 
-        List<CommonProfile> profiles = null;
+        List<UserProfile> profiles = null;
 
         if (principal != null) {
             profiles = principal.getProfiles();

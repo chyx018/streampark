@@ -22,11 +22,10 @@ import org.apache.streampark.flink.packer.pipeline.DockerPullSnapshot;
 import org.apache.streampark.flink.packer.pipeline.DockerPushSnapshot;
 import org.apache.streampark.flink.packer.pipeline.DockerResolvedSnapshot;
 
+import jakarta.annotation.Nullable;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-
-import javax.annotation.Nullable;
 
 import java.util.Comparator;
 import java.util.Date;

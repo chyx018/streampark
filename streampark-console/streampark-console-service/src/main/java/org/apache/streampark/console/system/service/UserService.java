@@ -24,9 +24,8 @@ import org.apache.streampark.console.system.service.result.UserLoginResult;
 import org.apache.streampark.console.system.service.result.UserUpdateResult;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.extension.service.IService;
-
-import javax.annotation.Nullable;
+import com.baomidou.mybatisplus.spring.service.IService;
+import jakarta.annotation.Nullable;
 
 import java.util.List;
 import java.util.Map;

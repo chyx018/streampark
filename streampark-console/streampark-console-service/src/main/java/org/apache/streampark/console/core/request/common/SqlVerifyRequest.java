@@ -19,11 +19,10 @@ package org.apache.streampark.console.core.request.common;
 
 import org.apache.streampark.console.core.annotation.ApiParam;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
 
 import java.io.Serializable;
 

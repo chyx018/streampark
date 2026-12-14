@@ -19,10 +19,9 @@ package org.apache.streampark.console.core.request.yarn;
 
 import org.apache.streampark.console.core.request.common.TeamIdRequest;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotBlank;
 
 /** Request body for {@code POST /yarn/queue/create}. */
 @Getter

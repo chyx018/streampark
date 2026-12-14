@@ -19,14 +19,14 @@ package org.apache.streampark.console.base.util;
 
 import org.apache.streampark.common.util.DateUtils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Map;
 
@@ -39,22 +39,22 @@ public final class JacksonUtils {
     private static final ObjectMapper MAPPER;
 
     static {
-        MAPPER = new ObjectMapper();
-        MAPPER.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        MAPPER.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
-        MAPPER.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-        MAPPER.setDateFormat(new SimpleDateFormat(DateUtils.fullFormat()));
+        MAPPER = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .defaultDateFormat(new SimpleDateFormat(DateUtils.fullFormat()))
+            .build();
     }
 
-    public static <T> T read(String json, Class<T> clazz) throws JsonProcessingException {
+    public static <T> T read(String json, Class<T> clazz) throws JacksonException {
         return MAPPER.readValue(json, clazz);
     }
 
-    public static <T> T read(String json, TypeReference<T> typeReference) throws JsonProcessingException {
+    public static <T> T read(String json, TypeReference<T> typeReference) throws JacksonException {
         return MAPPER.readValue(json, typeReference);
     }
 
-    public static String write(Object object) throws JsonProcessingException {
+    public static String write(Object object) throws JacksonException {
         return MAPPER.writeValueAsString(object);
     }
 
@@ -62,12 +62,12 @@ public final class JacksonUtils {
         try {
             JsonNode jsonNode = MAPPER.readTree(jsonStr);
             return true;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return false;
         }
     }
 
-    public static Map<String, String> toMap(String jsonStr) throws JsonProcessingException {
+    public static Map<String, String> toMap(String jsonStr) throws JacksonException {
         return (Map<String, String>) MAPPER.readValue(jsonStr, Map.class);
     }
 }

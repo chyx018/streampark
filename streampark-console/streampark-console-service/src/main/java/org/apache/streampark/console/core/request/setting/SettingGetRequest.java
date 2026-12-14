@@ -17,10 +17,9 @@
 
 package org.apache.streampark.console.core.request.setting;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
-
-import javax.validation.constraints.NotBlank;
 
 import java.io.Serializable;
 

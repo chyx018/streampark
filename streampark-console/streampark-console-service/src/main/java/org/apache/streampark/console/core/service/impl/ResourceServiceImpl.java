@@ -55,14 +55,14 @@ import org.apache.flink.table.factories.Factory;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.JacksonException;
 
 import java.io.File;
 import java.io.IOException;
@@ -159,7 +159,7 @@ public class ResourceServiceImpl extends ServiceImpl<ResourceMapper, Resource>
         this.save(resource);
     }
 
-    private static void processConnectorResource(Resource resource) throws JsonProcessingException {
+    private static void processConnectorResource(Resource resource) throws JacksonException {
         String connector = resource.getConnector();
         ApiAlertException.throwIfNull(connector, "the flink connector is null.");
         FlinkConnector connectorResource = JacksonUtils.read(connector, FlinkConnector.class);
@@ -302,7 +302,7 @@ public class ResourceServiceImpl extends ServiceImpl<ResourceMapper, Resource>
     }
 
     @Override
-    public ResourceCheckResult checkResource(Resource resourceParam) throws JsonProcessingException {
+    public ResourceCheckResult checkResource(Resource resourceParam) throws JacksonException {
         ResourceTypeEnum type = resourceParam.getResourceType();
         switch (type) {
             case APP:
@@ -324,7 +324,7 @@ public class ResourceServiceImpl extends ServiceImpl<ResourceMapper, Resource>
             .collect(Collectors.toList());
     }
 
-    private ResourceCheckResult checkConnector(Resource resourceParam) throws JsonProcessingException {
+    private ResourceCheckResult checkConnector(Resource resourceParam) throws JacksonException {
         // 1) get connector jar
         FlinkConnector connectorResource;
         List<File> jars;

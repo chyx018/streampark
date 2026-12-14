@@ -37,12 +37,12 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 
 import java.io.Serializable;
 import java.net.URI;
@@ -61,10 +61,10 @@ public class FlinkCluster implements Serializable {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String address;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String jobManagerUrl;
 
     private String clusterId;
@@ -100,7 +100,7 @@ public class FlinkCluster implements Serializable {
 
     private Integer resolveOrder;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String exception;
 
     private Integer clusterState;
@@ -109,10 +109,10 @@ public class FlinkCluster implements Serializable {
 
     private Date startTime;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Date endTime;
 
-    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Long alertId;
 
     private transient Integer allJobs = 0;
@@ -163,7 +163,7 @@ public class FlinkCluster implements Serializable {
     }
 
     @JsonIgnore
-    public Map<String, String> getFlinkConfig() throws JsonProcessingException {
+    public Map<String, String> getFlinkConfig() throws JacksonException {
         String restUrl = this.address + "/jobmanager/config";
         String json = HttpClientUtils.httpGetRequest(
             restUrl, RequestConfig.custom().setConnectTimeout(2000, TimeUnit.MILLISECONDS).build());

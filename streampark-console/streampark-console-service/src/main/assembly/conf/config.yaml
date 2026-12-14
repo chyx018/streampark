@@ -25,12 +25,7 @@ server:
         # The user's login session has a validity period. If it exceeds this time, the user will be automatically logout
         # unit: s|m|h|d, s: second, m:minute, h:hour, d: day
         ttl: 2h # unit[s|m|h|d], e.g: 24h, 2d....
-    undertow: # see: https://github.com/undertow-io/undertow/blob/master/core/src/main/java/io/undertow/Undertow.java
-        buffer-size: 1024
-        direct-buffers: true
-        threads:
-            io: 16
-            worker: 256
+    tomcat:
 
 # system database, default h2, mysql|pgsql|h2
 datasource:

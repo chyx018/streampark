@@ -30,8 +30,8 @@ import org.apache.streampark.console.core.response.alert.AlertConfigResponse;
 import org.apache.commons.lang3.StringUtils;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.beans.BeanUtils;
+import tools.jackson.core.JacksonException;
 
 import java.util.List;
 
@@ -70,7 +70,7 @@ public final class AlertAssembler {
             if (request.getLarkParams() != null) {
                 alertConfig.setLarkParams(JacksonUtils.write(request.getLarkParams()));
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize alert config params", e);
         }
         return alertConfig;
@@ -116,7 +116,7 @@ public final class AlertAssembler {
             if (StringUtils.isNotBlank(config.getLarkParams())) {
                 request.setLarkParams(JacksonUtils.read(config.getLarkParams(), AlertLarkParams.class));
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize alert config params", e);
         }
         return request;

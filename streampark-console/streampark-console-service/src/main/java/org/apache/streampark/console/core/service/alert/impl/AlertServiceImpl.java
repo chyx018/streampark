@@ -29,12 +29,11 @@ import org.apache.streampark.console.core.service.alert.AlertService;
 
 import org.apache.flink.api.java.tuple.Tuple2;
 
+import jakarta.annotation.Nonnull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-
-import javax.annotation.Nonnull;
 
 import java.util.List;
 

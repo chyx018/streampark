@@ -34,17 +34,16 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
+import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
-
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -129,7 +128,7 @@ public class ApplicationBuildPipeline {
             return JacksonUtils.read(
                 stepStatusJson, new TypeReference<HashMap<Integer, PipelineStepStatusEnum>>() {
                 });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error(
                 "json parse error on ApplicationBuildPipeline, stepStatusJson={}", stepStatusJson, e);
             return new HashMap<>();
@@ -140,7 +139,7 @@ public class ApplicationBuildPipeline {
     public ApplicationBuildPipeline setStepStatus(@Nonnull Map<Integer, PipelineStepStatusEnum> stepStatus) {
         try {
             this.stepStatusJson = JacksonUtils.write(stepStatus);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error(
                 "json parse error on ApplicationBuildPipeline, stepStatusMap=({})",
                 stepStatus.entrySet().stream()
@@ -161,7 +160,7 @@ public class ApplicationBuildPipeline {
             return JacksonUtils.read(
                 stepStatusTimestampJson, new TypeReference<HashMap<Integer, Long>>() {
                 });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error(
                 "json parse error on ApplicationBuildPipeline, stepStatusJson={}",
                 stepStatusTimestampJson,
@@ -174,7 +173,7 @@ public class ApplicationBuildPipeline {
     public ApplicationBuildPipeline setStepStatusTimestamp(@Nonnull Map<Integer, Long> stepStatusSt) {
         try {
             this.stepStatusTimestampJson = JacksonUtils.write(stepStatusSt);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error(
                 "json parse error on ApplicationBuildPipeline, stepStatusSt=({})",
                 stepStatusSt.entrySet().stream()
@@ -193,7 +192,7 @@ public class ApplicationBuildPipeline {
         }
         try {
             return JacksonUtils.read(errorJson, PipeError.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("json parse error on ApplicationBuildPipeline, errorJson={}", errorJson, e);
             return PipeError.empty();
         }
@@ -203,7 +202,7 @@ public class ApplicationBuildPipeline {
     public ApplicationBuildPipeline setError(@Nonnull PipeError error) {
         try {
             this.errorJson = JacksonUtils.write(error);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("json parse error on ApplicationBuildPipeline, error={}", error, e);
         }
         return this;
@@ -213,7 +212,7 @@ public class ApplicationBuildPipeline {
     public <R extends BuildResult> ApplicationBuildPipeline setBuildResult(@Nonnull R result) {
         try {
             this.buildResultJson = JacksonUtils.write(result);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("json parse error on ApplicationBuildPipeline, buildResult={}", result, e);
         }
         return this;
@@ -244,7 +243,7 @@ public class ApplicationBuildPipeline {
         }
         try {
             return (R) JacksonUtils.read(buildResultJson, pipeType.getResultType());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error(
                 "json parse error on ApplicationBuildPipeline, buildResultJson={}", buildResultJson, e);
             return null;

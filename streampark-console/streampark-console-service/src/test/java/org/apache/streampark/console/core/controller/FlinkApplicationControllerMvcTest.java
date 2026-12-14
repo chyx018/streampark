@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -49,22 +49,22 @@ class FlinkApplicationControllerMvcTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private FlinkApplicationManageService applicationManageService;
 
-    @MockBean
+    @MockitoBean
     private FlinkApplicationActionService applicationActionService;
 
-    @MockBean
+    @MockitoBean
     private FlinkApplicationInfoService applicationInfoService;
 
-    @MockBean
+    @MockitoBean
     private FlinkApplicationBackupService backUpService;
 
-    @MockBean
+    @MockitoBean
     private ApplicationLogService applicationLogService;
 
-    @MockBean
+    @MockitoBean
     private ResourceService resourceService;
 
     @Test

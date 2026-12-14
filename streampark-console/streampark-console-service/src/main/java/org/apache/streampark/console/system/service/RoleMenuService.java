@@ -19,7 +19,7 @@ package org.apache.streampark.console.system.service;
 
 import org.apache.streampark.console.system.entity.RoleMenu;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.util.List;
 

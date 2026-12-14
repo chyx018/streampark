@@ -23,9 +23,8 @@ import org.apache.streampark.flink.packer.pipeline.PipelineStatusEnum;
 
 import org.apache.commons.collections.CollectionUtils;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-
-import javax.annotation.Nonnull;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import jakarta.annotation.Nonnull;
 
 import java.util.HashMap;
 import java.util.List;

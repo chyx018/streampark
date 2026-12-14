@@ -21,9 +21,8 @@ import org.apache.streampark.console.core.entity.ApplicationBuildPipeline;
 import org.apache.streampark.flink.packer.pipeline.DockerResolvedSnapshot;
 import org.apache.streampark.flink.packer.pipeline.PipelineStatusEnum;
 
-import com.baomidou.mybatisplus.extension.service.IService;
-
-import javax.annotation.Nonnull;
+import com.baomidou.mybatisplus.spring.service.IService;
+import jakarta.annotation.Nonnull;
 
 import java.util.List;
 import java.util.Map;

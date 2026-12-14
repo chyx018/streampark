@@ -24,12 +24,11 @@ import org.apache.shiro.web.filter.mgt.PathMatchingFilterChainResolver;
 import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
 import org.apache.shiro.web.servlet.AbstractShiroFilter;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.Filter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import javax.annotation.PostConstruct;
-import javax.servlet.Filter;
 
 import java.util.Map;
 
@@ -48,7 +47,7 @@ public class ShiroService {
     public void init() {
         AbstractShiroFilter shiroFilter;
         try {
-            shiroFilter = shiroFilterFactoryBean.getObject();
+            shiroFilter = (AbstractShiroFilter) shiroFilterFactoryBean.getObject();
         } catch (Exception e) {
             throw new IllegalStateException("Fail to get ShiroFilter from shiroFilterFactoryBean!", e);
         }

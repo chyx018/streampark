@@ -17,12 +17,11 @@
 
 package org.apache.streampark.console.core.bean;
 
+import jakarta.annotation.Nullable;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import javax.annotation.Nullable;
 
 /** TableColumn model. */
 @Data

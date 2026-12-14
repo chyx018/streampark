@@ -23,7 +23,7 @@ import org.apache.streampark.console.core.enums.AppExistsStateEnum;
 
 import org.apache.hadoop.yarn.api.records.ApplicationReport;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.io.IOException;
 import java.io.Serializable;

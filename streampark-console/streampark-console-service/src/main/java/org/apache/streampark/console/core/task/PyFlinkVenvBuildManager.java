@@ -29,11 +29,10 @@ import org.apache.streampark.common.util.VenvDependencyLock;
 import org.apache.streampark.console.core.metrics.ConsoleMetrics;
 import org.apache.streampark.console.core.request.flink.PyFlinkBuildRequest;
 
+import jakarta.annotation.PreDestroy;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
-import javax.annotation.PreDestroy;
 
 import java.io.BufferedWriter;
 import java.net.URI;

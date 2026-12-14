@@ -20,7 +20,7 @@ package org.apache.streampark.console.core.service;
 import org.apache.streampark.console.core.entity.SparkEffective;
 import org.apache.streampark.console.core.enums.EffectiveTypeEnum;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 public interface SparkEffectiveService extends IService<SparkEffective> {
 

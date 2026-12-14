@@ -20,7 +20,7 @@ package org.apache.streampark.console.core.service.application;
 import org.apache.streampark.console.base.exception.ApplicationException;
 import org.apache.streampark.console.core.entity.FlinkApplication;
 
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /**
  * This interface represents an Application Operation Service. It extends the IService interface for
