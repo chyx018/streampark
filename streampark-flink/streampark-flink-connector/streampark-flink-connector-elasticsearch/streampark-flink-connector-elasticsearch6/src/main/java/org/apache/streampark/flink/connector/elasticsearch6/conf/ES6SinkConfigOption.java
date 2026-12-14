@@ -19,6 +19,7 @@ package org.apache.streampark.flink.connector.elasticsearch6.conf;
 
 import org.apache.streampark.common.conf.ConfigOption;
 import org.apache.streampark.common.util.ConfigUtils;
+
 import org.apache.http.HttpHost;
 
 import java.io.Serializable;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Properties;
 
 public class ES6SinkConfigOption implements Serializable {
+
     public static final String ES_SINK_PREFIX = "es.sink";
     private static final String SIGN_COMMA = ",";
     private static final String SIGN_COLON = ":";
@@ -55,27 +57,44 @@ public class ES6SinkConfigOption implements Serializable {
         this.prefix = prefixStr != null ? prefixStr : ES_SINK_PREFIX;
         this.prop = properties != null ? properties : new Properties();
 
-        this.disableFlushOnCheckpoint = ConfigOption.<Boolean>builder("es.disableFlushOnCheckpoint").defaultValue(false).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.host = ConfigOption.<HttpHost[]>builder("host").required(true).classType(HttpHost[].class).prefix(prefix).properties(prop)
+        this.disableFlushOnCheckpoint = ConfigOption.<Boolean>builder("es.disableFlushOnCheckpoint").defaultValue(false)
+            .classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.host = ConfigOption.<HttpHost[]>builder("host").required(true).classType(HttpHost[].class).prefix(prefix)
+            .properties(prop)
             .handle(k -> java.util.Arrays.stream(prop.getProperty(k).split(SIGN_COMMA)).map(x -> {
                 String[] parts = x.split(SIGN_COLON);
                 return new HttpHost(parts[0], Integer.parseInt(parts[1]));
             }).toArray(HttpHost[]::new)).build();
-        this.userName = ConfigOption.<String>builder("es.auth.user").defaultValue(null).classType(String.class).prefix(prefix).properties(prop).build();
-        this.password = ConfigOption.<String>builder("es.auth.password").defaultValue(null).classType(String.class).prefix(prefix).properties(prop).build();
-        this.connectRequestTimeout = ConfigOption.<Integer>builder("es.connect.request.timeout").defaultValue(-1).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.connectTimeout = ConfigOption.<Integer>builder("es.connect.timeout").defaultValue(-1).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.maxRetry = ConfigOption.<Integer>builder("es.rest.max.retry.timeout").defaultValue(10000).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.contentType = ConfigOption.<String>builder("es.rest.content.type").defaultValue("application/json").classType(String.class).prefix(prefix).properties(prop).build();
-        this.pathPrefix = ConfigOption.<String>builder("es.rest.path.prefix").defaultValue(null).classType(String.class).prefix(prefix).properties(prop).build();
-        this.staleConnectionCheckEnabled = ConfigOption.<Boolean>builder("es.connect.check.enable").defaultValue(false).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.redirectsEnabled = ConfigOption.<Boolean>builder("es.redirects.enable").defaultValue(false).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.maxRedirects = ConfigOption.<Integer>builder("es.max.redirects").defaultValue(50).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.relativeRedirectsAllowed = ConfigOption.<Boolean>builder("es.relative.redirects.allowed").defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.authenticationEnabled = ConfigOption.<Boolean>builder("es.authentication.enable").defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.socketTimeout = ConfigOption.<Integer>builder("es.socket.timeout").defaultValue(-1).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.contentCompressionEnabled = ConfigOption.<Boolean>builder("es.content.compression.enable").defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
-        this.normalizeUri = ConfigOption.<Boolean>builder("es.normalize.uri").defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.userName = ConfigOption.<String>builder("es.auth.user").defaultValue(null).classType(String.class)
+            .prefix(prefix).properties(prop).build();
+        this.password = ConfigOption.<String>builder("es.auth.password").defaultValue(null).classType(String.class)
+            .prefix(prefix).properties(prop).build();
+        this.connectRequestTimeout = ConfigOption.<Integer>builder("es.connect.request.timeout").defaultValue(-1)
+            .classType(Integer.class).prefix(prefix).properties(prop).build();
+        this.connectTimeout = ConfigOption.<Integer>builder("es.connect.timeout").defaultValue(-1)
+            .classType(Integer.class).prefix(prefix).properties(prop).build();
+        this.maxRetry = ConfigOption.<Integer>builder("es.rest.max.retry.timeout").defaultValue(10000)
+            .classType(Integer.class).prefix(prefix).properties(prop).build();
+        this.contentType = ConfigOption.<String>builder("es.rest.content.type").defaultValue("application/json")
+            .classType(String.class).prefix(prefix).properties(prop).build();
+        this.pathPrefix = ConfigOption.<String>builder("es.rest.path.prefix").defaultValue(null).classType(String.class)
+            .prefix(prefix).properties(prop).build();
+        this.staleConnectionCheckEnabled = ConfigOption.<Boolean>builder("es.connect.check.enable").defaultValue(false)
+            .classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.redirectsEnabled = ConfigOption.<Boolean>builder("es.redirects.enable").defaultValue(false)
+            .classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.maxRedirects = ConfigOption.<Integer>builder("es.max.redirects").defaultValue(50).classType(Integer.class)
+            .prefix(prefix).properties(prop).build();
+        this.relativeRedirectsAllowed = ConfigOption.<Boolean>builder("es.relative.redirects.allowed")
+            .defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.authenticationEnabled = ConfigOption.<Boolean>builder("es.authentication.enable").defaultValue(true)
+            .classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.socketTimeout = ConfigOption.<Integer>builder("es.socket.timeout").defaultValue(-1)
+            .classType(Integer.class).prefix(prefix).properties(prop).build();
+        this.contentCompressionEnabled = ConfigOption.<Boolean>builder("es.content.compression.enable")
+            .defaultValue(true).classType(Boolean.class).prefix(prefix).properties(prop).build();
+        this.normalizeUri = ConfigOption.<Boolean>builder("es.normalize.uri").defaultValue(true)
+            .classType(Boolean.class).prefix(prefix).properties(prop).build();
 
     }
 

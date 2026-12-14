@@ -89,8 +89,8 @@ public class DorisConfig implements Serializable {
     @Override
     public String toString() {
         return String.format(
-                "{ doris user: %s, password: %s, hosts: %s }",
-                user, Constants.DEFAULT_DATAMASK_STRING, String.join(",", loadUrl));
+            "{ doris user: %s, password: %s, hosts: %s }",
+            user, Constants.DEFAULT_DATAMASK_STRING, String.join(",", loadUrl));
     }
 
     public DorisSinkConfigOption sinkOption() {

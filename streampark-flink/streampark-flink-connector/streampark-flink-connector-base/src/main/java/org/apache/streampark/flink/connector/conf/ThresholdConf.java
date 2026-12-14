@@ -48,6 +48,10 @@ public class ThresholdConf {
         this.failoverTable = option.failoverTable.get();
     }
 
+    public String getProperty(String key) {
+        return parameters.getProperty(key);
+    }
+
     public Properties getFailoverConfig() {
         java.util.Map<String, String> map = new java.util.HashMap<>();
         for (String key : parameters.stringPropertyNames()) {
@@ -63,7 +67,7 @@ public class ThresholdConf {
                 return ConfigUtils.getConf(map, "failover.mysql.");
             default:
                 throw new IllegalArgumentException(
-                        "[StreamPark] usage error! failover.storage must not be null!");
+                    "[StreamPark] usage error! failover.storage must not be null!");
         }
     }
 }

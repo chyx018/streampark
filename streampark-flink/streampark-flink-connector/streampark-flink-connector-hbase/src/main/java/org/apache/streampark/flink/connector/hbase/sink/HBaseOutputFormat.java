@@ -33,7 +33,8 @@ public class HBaseOutputFormat<T> extends RichOutputFormat<T> {
     private Configuration configuration;
 
     public HBaseOutputFormat(
-            String tabName, Properties properties, TransformFunction<T, Iterable<Mutation>> transformFunc) {
+                             String tabName, Properties properties,
+                             TransformFunction<T, Iterable<Mutation>> transformFunc) {
         this.sinkFunction = new HBaseSinkFunction<>(tabName, properties, transformFunc);
     }
 

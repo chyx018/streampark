@@ -60,162 +60,162 @@ public class DorisSinkConfigOption implements Serializable {
         this.prop = properties != null ? properties : new Properties();
 
         this.loadUrl =
-                ConfigOption.<List<String>>builder("load_url")
-                        .required(true)
-                        .defaultValue(new ArrayList<>())
-                        .classType(List.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    String value = prop.getProperty(k);
-                                    if (value == null || value.isEmpty()) {
-                                        return new ArrayList<>();
-                                    }
-                                    return Arrays.stream(value.split(SIGN_COMMA))
-                                            .filter(s -> !s.isEmpty())
-                                            .map(DorisSinkConfigOption::normalizeLoadUrl)
-                                            .collect(Collectors.toList());
-                                })
-                        .build();
+            ConfigOption.<List<String>>builder("load_url")
+                .required(true)
+                .defaultValue(new ArrayList<>())
+                .classType(List.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        String value = prop.getProperty(k);
+                        if (value == null || value.isEmpty()) {
+                            return new ArrayList<>();
+                        }
+                        return Arrays.stream(value.split(SIGN_COMMA))
+                            .filter(s -> !s.isEmpty())
+                            .map(DorisSinkConfigOption::normalizeLoadUrl)
+                            .collect(Collectors.toList());
+                    })
+                .build();
 
         this.user =
-                ConfigOption.<String>builder("user")
-                        .required(true)
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("user")
+                .required(true)
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.loadFormat =
-                ConfigOption.<String>builder("loadFormat")
-                        .defaultValue("csv")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("loadFormat")
+                .defaultValue("csv")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.password =
-                ConfigOption.<String>builder("password")
-                        .required(true)
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("password")
+                .required(true)
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.database =
-                ConfigOption.<String>builder("database")
-                        .defaultValue("")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("database")
+                .defaultValue("")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.table =
-                ConfigOption.<String>builder("table")
-                        .defaultValue("")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("table")
+                .defaultValue("")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.sinkOfferTimeout =
-                ConfigOption.<Long>builder("sinkOfferTimeout")
-                        .defaultValue(3000L)
-                        .classType(Long.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    Object removed = prop.remove(k);
-                                    return removed != null ? Long.parseLong(removed.toString()) : 3000L;
-                                })
-                        .build();
+            ConfigOption.<Long>builder("sinkOfferTimeout")
+                .defaultValue(3000L)
+                .classType(Long.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        Object removed = prop.remove(k);
+                        return removed != null ? Long.parseLong(removed.toString()) : 3000L;
+                    })
+                .build();
 
         this.rowDelimiter =
-                ConfigOption.<String>builder("properties.row_delimiter")
-                        .defaultValue("\n")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("properties.row_delimiter")
+                .defaultValue("\n")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.flushInterval =
-                ConfigOption.<Long>builder("flushInterval")
-                        .defaultValue(300000L)
-                        .classType(Long.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    Object removed = prop.remove(k);
-                                    return removed != null ? Long.parseLong(removed.toString()) : 300000L;
-                                })
-                        .build();
+            ConfigOption.<Long>builder("flushInterval")
+                .defaultValue(300000L)
+                .classType(Long.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        Object removed = prop.remove(k);
+                        return removed != null ? Long.parseLong(removed.toString()) : 300000L;
+                    })
+                .build();
 
         this.connectTimeout =
-                ConfigOption.<Integer>builder("connectTimeout")
-                        .defaultValue(5000)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("connectTimeout")
+                .defaultValue(5000)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxRequestRetry =
-                ConfigOption.<Integer>builder("maxRequestRetry")
-                        .defaultValue(1)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("maxRequestRetry")
+                .defaultValue(1)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxConnections =
-                ConfigOption.<Integer>builder("maxConnections")
-                        .defaultValue(-1)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("maxConnections")
+                .defaultValue(-1)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxRow =
-                ConfigOption.<Integer>builder("maxRow")
-                        .defaultValue(100000)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("maxRow")
+                .defaultValue(100000)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxBytes =
-                ConfigOption.<Integer>builder("maxRow")
-                        .defaultValue(94371840)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("maxRow")
+                .defaultValue(94371840)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxRetries =
-                ConfigOption.<Integer>builder("maxRetries")
-                        .defaultValue(1)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("maxRetries")
+                .defaultValue(1)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.labelPrefix =
-                ConfigOption.<String>builder("labelPrefix")
-                        .defaultValue("doris")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("labelPrefix")
+                .defaultValue("doris")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.semantic =
-                ConfigOption.<String>builder("semantic")
-                        .defaultValue("AT_LEAST_ONCE")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("semantic")
+                .defaultValue("AT_LEAST_ONCE")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
     }
 
     public static DorisSinkConfigOption of(String prefixStr, Properties properties) {

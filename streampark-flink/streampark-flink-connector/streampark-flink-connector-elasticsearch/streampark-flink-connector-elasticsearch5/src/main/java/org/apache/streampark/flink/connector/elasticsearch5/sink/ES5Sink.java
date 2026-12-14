@@ -29,12 +29,14 @@ import org.apache.flink.streaming.api.datastream.DataStreamSink;
 import org.apache.flink.streaming.connectors.elasticsearch.ActionRequestFailureHandler;
 import org.apache.flink.streaming.connectors.elasticsearch.util.RetryRejectedExecutionFailureHandler;
 import org.apache.flink.streaming.connectors.elasticsearch5.ElasticsearchSink;
+
 import org.elasticsearch.action.ActionRequest;
 
 import java.util.Map;
 import java.util.Properties;
 
 public class ES5Sink implements Sink {
+
     public static final String FUNCTION_NULL_HINT_MSG = "ES pocess element func must not null";
     public static final String SINK_NULL_HINT_MSG = "Sink Stream must not null";
 
@@ -62,15 +64,21 @@ public class ES5Sink implements Sink {
     }
 
     public <T> DataStreamSink<T> sink(Map<String, String> userConfig, DataStream<T> stream,
-            ActionRequestFailureHandler failureHandler, TransformFunction<T, ActionRequest> f) {
-        if (stream == null) throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
-        if (f == null) throw new IllegalArgumentException(FUNCTION_NULL_HINT_MSG);
-        ElasticsearchSink<T> esSink = new ElasticsearchSink<>(userConfig, config.host, new ESSinkFunction<>(f), failureHandler);
-        if (config.disableFlushOnCheckpoint) esSink.disableFlushOnCheckpoint();
+                                      ActionRequestFailureHandler failureHandler,
+                                      TransformFunction<T, ActionRequest> f) {
+        if (stream == null)
+            throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
+        if (f == null)
+            throw new IllegalArgumentException(FUNCTION_NULL_HINT_MSG);
+        ElasticsearchSink<T> esSink =
+            new ElasticsearchSink<>(userConfig, config.host, new ESSinkFunction<>(f), failureHandler);
+        if (config.disableFlushOnCheckpoint)
+            esSink.disableFlushOnCheckpoint();
         return afterSink(stream.addSink(esSink), parallelism, name, uid);
     }
 
-    public <T> DataStreamSink<T> sink(Map<String, String> userConfig, DataStream<T> stream, TransformFunction<T, ActionRequest> f) {
+    public <T> DataStreamSink<T> sink(Map<String, String> userConfig, DataStream<T> stream,
+                                      TransformFunction<T, ActionRequest> f) {
         return sink(userConfig, stream, new RetryRejectedExecutionFailureHandler(), f);
     }
 }

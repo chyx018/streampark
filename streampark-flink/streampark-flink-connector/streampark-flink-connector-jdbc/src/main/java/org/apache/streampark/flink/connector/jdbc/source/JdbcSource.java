@@ -18,14 +18,13 @@
 package org.apache.streampark.flink.connector.jdbc.source;
 
 import org.apache.streampark.common.util.Utils;
+import org.apache.streampark.flink.connector.function.RunningFunction;
+import org.apache.streampark.flink.connector.function.SQLQueryFunction;
+import org.apache.streampark.flink.connector.function.SQLResultFunction;
 import org.apache.streampark.flink.connector.jdbc.internal.JdbcSourceFunction;
 import org.apache.streampark.flink.core.scala.StreamingContext;
 
 import org.apache.flink.streaming.api.datastream.DataStreamSource;
-
-import org.apache.streampark.flink.connector.function.RunningFunction;
-import org.apache.streampark.flink.connector.function.SQLQueryFunction;
-import org.apache.streampark.flink.connector.function.SQLResultFunction;
 
 import java.util.Properties;
 
@@ -45,13 +44,13 @@ public class JdbcSource {
     }
 
     public <R> DataStreamSource<R> getDataStream(
-            SQLQueryFunction<R> sqlFun,
-            SQLResultFunction<R> fun,
-            RunningFunction running,
-            Properties jdbc) {
+                                                 SQLQueryFunction<R> sqlFun,
+                                                 SQLResultFunction<R> fun,
+                                                 RunningFunction running,
+                                                 Properties jdbc) {
         Utils.copyProperties(property, jdbc);
         JdbcSourceFunction<R> sourceFunction =
-                new JdbcSourceFunction<>(jdbc, sqlFun, fun, running, null);
+            new JdbcSourceFunction<>(jdbc, sqlFun, fun, running, null);
         return ctx.getJavaEnv().addSource(sourceFunction);
     }
 }

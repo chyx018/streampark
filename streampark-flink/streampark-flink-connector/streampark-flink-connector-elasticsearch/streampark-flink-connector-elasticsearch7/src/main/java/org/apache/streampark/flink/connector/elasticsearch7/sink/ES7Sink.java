@@ -32,12 +32,14 @@ import org.apache.flink.streaming.connectors.elasticsearch.ElasticsearchSinkBase
 import org.apache.flink.streaming.connectors.elasticsearch.util.RetryRejectedExecutionFailureHandler;
 import org.apache.flink.streaming.connectors.elasticsearch7.ElasticsearchSink;
 import org.apache.flink.streaming.connectors.elasticsearch7.RestClientFactory;
+
 import org.elasticsearch.action.ActionRequest;
 
 import java.util.Map;
 import java.util.Properties;
 
 public class ES7Sink implements Sink {
+
     public static final String FUNCTION_NULL_HINT_MSG = "ES pocess element func must not null";
     public static final String SINK_NULL_HINT_MSG = "Sink Stream must not null";
 
@@ -65,16 +67,21 @@ public class ES7Sink implements Sink {
     }
 
     public <T> DataStreamSink<T> sink(DataStream<T> stream, RestClientFactory restClientFactory,
-            ActionRequestFailureHandler failureHandler, TransformFunction<T, ActionRequest> f) {
-        if (stream == null) throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
-        if (f == null) throw new IllegalArgumentException(FUNCTION_NULL_HINT_MSG);
+                                      ActionRequestFailureHandler failureHandler,
+                                      TransformFunction<T, ActionRequest> f) {
+        if (stream == null)
+            throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
+        if (f == null)
+            throw new IllegalArgumentException(FUNCTION_NULL_HINT_MSG);
         ESSinkFunction<T> sinkFunc = new ESSinkFunction<>(f);
         ElasticsearchSink<T> esSink = buildESSink(restClientFactory, failureHandler, sinkFunc);
-        if (config.disableFlushOnCheckpoint) esSink.disableFlushOnCheckpoint();
+        if (config.disableFlushOnCheckpoint)
+            esSink.disableFlushOnCheckpoint();
         return afterSink(stream.addSink(esSink), parallelism, name, uid);
     }
 
-    public <T> DataStreamSink<T> sink(DataStream<T> stream, RestClientFactory restClientFactory, TransformFunction<T, ActionRequest> f) {
+    public <T> DataStreamSink<T> sink(DataStream<T> stream, RestClientFactory restClientFactory,
+                                      TransformFunction<T, ActionRequest> f) {
         return sink(stream, restClientFactory, new RetryRejectedExecutionFailureHandler(), f);
     }
 
@@ -83,7 +90,8 @@ public class ES7Sink implements Sink {
     }
 
     private <T> ElasticsearchSink<T> buildESSink(RestClientFactory restClientFactory,
-            ActionRequestFailureHandler failureHandler, ESSinkFunction<T> sinkFunc) {
+                                                 ActionRequestFailureHandler failureHandler,
+                                                 ESSinkFunction<T> sinkFunc) {
         ElasticsearchSink.Builder<T> sinkBuilder = new ElasticsearchSink.Builder<>(config.host, sinkFunc);
         sinkBuilder.setFailureHandler(failureHandler);
         if (restClientFactory != null) {
@@ -100,20 +108,28 @@ public class ES7Sink implements Sink {
     private <T> void applyBulkConfig(ElasticsearchSink.Builder<T> sinkBuilder, String key, String value) {
         switch (key) {
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_MAX_ACTIONS:
-                sinkBuilder.setBulkFlushMaxActions(Integer.parseInt(value)); break;
+                sinkBuilder.setBulkFlushMaxActions(Integer.parseInt(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_MAX_SIZE_MB:
-                sinkBuilder.setBulkFlushMaxSizeMb(Integer.parseInt(value)); break;
+                sinkBuilder.setBulkFlushMaxSizeMb(Integer.parseInt(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_INTERVAL_MS:
-                sinkBuilder.setBulkFlushInterval(Integer.parseInt(value)); break;
+                sinkBuilder.setBulkFlushInterval(Integer.parseInt(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_BACKOFF_ENABLE:
-                sinkBuilder.setBulkFlushBackoff(Boolean.parseBoolean(value)); break;
+                sinkBuilder.setBulkFlushBackoff(Boolean.parseBoolean(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_BACKOFF_TYPE:
-                sinkBuilder.setBulkFlushBackoffType(ElasticsearchSinkBase.FlushBackoffType.valueOf(value)); break;
+                sinkBuilder.setBulkFlushBackoffType(ElasticsearchSinkBase.FlushBackoffType.valueOf(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_BACKOFF_RETRIES:
-                sinkBuilder.setBulkFlushBackoffRetries(Integer.parseInt(value)); break;
+                sinkBuilder.setBulkFlushBackoffRetries(Integer.parseInt(value));
+                break;
             case ElasticsearchSinkBase.CONFIG_KEY_BULK_FLUSH_BACKOFF_DELAY:
-                sinkBuilder.setBulkFlushBackoffDelay(Long.parseLong(value)); break;
-            default: break;
+                sinkBuilder.setBulkFlushBackoffDelay(Long.parseLong(value));
+                break;
+            default:
+                break;
         }
     }
 }

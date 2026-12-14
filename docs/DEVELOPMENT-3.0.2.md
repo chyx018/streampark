@@ -7,8 +7,8 @@
 |V01|父 POM、前端 v1/v2 版本一致|已完成|
 |P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|开发中|
 |P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|待办|
-|P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|阻塞：缺历史库基线|
-|P1-01|HTTP Connector 2xx 成功码改造|已撤销：该模块为上游废弃的孤儿代码，改动不生效|
+|P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
+|P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|随 connector POM 补全重新启用|
 |P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|指南已更新，候选库待测|
 |P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 已升级并通过编译，其余待办|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|待办|
@@ -16,7 +16,23 @@
 |P2-02|PyFlink 构建进程隔离、依赖锁、归档版本管理；取消、重启、恢复测试|待办|
 |P2-03|维持模块化单体和单活，监测提交延迟、失败率、构建队列、连接池；演练故障恢复，不强制增加 Redis/Kafka/注册中心，Doris/ES 按需分析|待办|
 
+## 2026-12-15（connector POM 补全）
+
+- **POM 补全（主体完成）**：从 `16f5fdc0d^` 恢复 15 个 connector POM（含 elasticsearch 3 个子模块），新增 redis 模块声明；统一 parent 为 `${revision}`、去掉 streampark artifact 的 `_${scala.binary.version}` 后缀、移除 flink-scala/streaming-scala/table-api-scala-bridge 依赖、补 flink-streaming-java。`streampark-flink/pom.xml` 恢复 connector profile。全部 16 个 POM 通过 XML 校验。
+- **迁移丢失类恢复**：从 `2322bd5b0`/`e770d2e8e` 恢复 13 个被 Scala→Java 迁移误删的 Java 类（FailoverStorageType、RunningFunction、SQLQueryFunction、SQLResultFunction、TransformFunction、HBaseQuery/QueryFunction/ResultFunction、HttpConfigOption、InfluxField/TagFunction、MongoQuery/ResultFunction）及 common 的 Semantic 枚举。
+- **已验证**：`connector-base` 模块独立编译 BUILD SUCCESS（JDK 17 + -Pshaded,connector，联网补 objenesis 依赖）。
+- **阻塞（未解决）**：含 sink 的模块（http/clickhouse/jdbc/kafka/...）源码 import `org.apache.streampark.flink.core.scala.StreamingContext`，该类属被 #4432 从 reactor 移除的 `streampark-flink-core` 模块。尝试恢复 flink-core 时发现其依赖链延伸到 shims-base/shims-base-v2/各版本 shim 的 Context/Initializer 类，类名体系在 Java 迁移中不一致（旧名 vs V2 名），完整修复等价于重建 dev framework。已回退该尝试，flink-core 保持原状。**下一步需专项决策**：A) 跟随上游彻底删除这些孤儿 connector 源码；B) 系统性迁移 StreamingContext 到 V2 API 后重建 flink-core 链。
+- **P1-01 HTTP 改造已写入代码**（HttpSuccessCodes + HttpWriterTask 2xx 判断 + ThresholdConf.getProperty + 单测），代码层面完成，但因上述阻塞暂时无法在 http 模块编译验证；HttpSuccessCodes 逻辑此前已用 JDK 17 独立验证 1004 项判断通过。
+- **真实数据库验证（kiri，已完成）**：
+  - PostgreSQL 19（`ai-pg`，用户 dolphinscheduler，隔离库 sp302_test）：`pgsql-schema.sql` + `pgsql-data.sql` 全部执行成功，ON_ERROR_STOP=1 无报错；校验 t_user=1 / t_menu=97 / t_role_menu=124，与文档一致。
+  - MySQL 8.4.13（`ai-mysql`，root/root123456）：脚本内置 `use streampark`，schema+data 执行成功，校验 1/97/124 一致。确认双库初始化脚本在目标服务端版本可用（pgJDBC 42.7.14 由编译验证，未在此步走 JDBC 连接）。
+  - HDFS 3.4.3（`hdfs-namenode`/`hdfs-datanode`）：宿主机 9000 端口可达、NameNode 进程在跑，但容器内 hadoop CLI 报 `No FileSystem for scheme "H"`（容器 shell/CONF_DIR 问题），PyFlink venv 原子发布的真实 HDFS 验证未完成。
+  - Flink 2.2.1（`flink-jobmanager`:8083 / taskmanager）：容器在用，未做新作业提交（受 connector 阻塞与额度限制）。
+- 提交已本地完成：`68643ba9c [Build] Restore connector POMs and migrate-lost classes, verify PG/MySQL schemas [Hunyuan]`（101 文件）。**推送阻塞**：本机代理 127.0.0.1:7877 当前未运行（系统 ProxyEnable=0，端口拒绝），直连 github.com:443 超时。待代理恢复后执行 `git push origin 3.0.2`。
+
 ## 2026-12-15
+
+- **用户决策**：P0-03 数据库迁移暂缓；真实 PG/MySQL/HDFS/Flink 用本机 kiri 已安装组件验证；connector 补全 POM 恢复为可编译模块。
 
 - **方向纠正（connector）**：上游提交 `16f5fdc0d`（#4432）已从 Maven 移除全部 `streampark-flink-connector` 模块定义。本仓库中的 connector Java 源码是 fork 的 Scala→Java 迁移（`2322bd5b0`，脚本 `tools/migrate_connector_phase6.py`）生成但没有配套 POM 的孤儿代码，不被任何模块编译。故撤销 P1-01 对 `ThresholdConf`/`HttpWriterTask`/新增 `HttpSuccessCodes` 的改动（改动不会生效）；注释掉 `streampark-flink/pom.xml` 中指向已删除 POM 的失效 `connector` profile。待决策：删掉孤儿源码跟随上游，或补全 POM 真正恢复模块。
 - 提交规范更新：功能改完后提交并推送 GitHub，commit 后缀带模型名称。详见全局记忆。

@@ -24,13 +24,8 @@ import org.apache.streampark.flink.connector.mongo.function.MongoResultFunction;
 import org.apache.streampark.flink.connector.mongo.internal.MongoSourceFunction;
 import org.apache.streampark.flink.core.scala.StreamingContext;
 
-import com.mongodb.client.FindIterable;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.MongoCursor;
 import org.apache.flink.streaming.api.datastream.DataStreamSource;
-import org.bson.Document;
 
-import java.util.List;
 import java.util.Properties;
 
 /** MongoDB source connector. */
@@ -49,14 +44,14 @@ public class MongoSource {
     }
 
     public <R> DataStreamSource<R> getDataStream(
-            String collection,
-            MongoQueryFunction<R> queryFun,
-            MongoResultFunction<R> resultFun,
-            RunningFunction running,
-            Properties prop) {
+                                                 String collection,
+                                                 MongoQueryFunction<R> queryFun,
+                                                 MongoResultFunction<R> resultFun,
+                                                 RunningFunction running,
+                                                 Properties prop) {
         Utils.copyProperties(property, prop);
         MongoSourceFunction<R> mongoFun =
-                new MongoSourceFunction<>(collection, prop, queryFun, resultFun, running, null);
+            new MongoSourceFunction<>(collection, prop, queryFun, resultFun, running, null);
         return ctx.getJavaEnv().addSource(mongoFun);
     }
 }

@@ -42,49 +42,49 @@ public class RedisSinkConfigOption implements Serializable {
         this.prop = properties != null ? properties : new Properties();
 
         this.host =
-                ConfigOption.<String>builder("host")
-                        .required(true)
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    Object v = prop.remove(k);
-                                    return v != null ? v.toString() : null;
-                                })
-                        .build();
+            ConfigOption.<String>builder("host")
+                .required(true)
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        Object v = prop.remove(k);
+                        return v != null ? v.toString() : null;
+                    })
+                .build();
 
         this.connectType =
-                ConfigOption.<String>builder("connectType")
-                        .defaultValue(DEFAULT_CONNECT_TYPE)
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    Object v = prop.remove(k);
-                                    if (v == null || v.toString().isEmpty()) {
-                                        return DEFAULT_CONNECT_TYPE;
-                                    }
-                                    return v.toString();
-                                })
-                        .build();
+            ConfigOption.<String>builder("connectType")
+                .defaultValue(DEFAULT_CONNECT_TYPE)
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        Object v = prop.remove(k);
+                        if (v == null || v.toString().isEmpty()) {
+                            return DEFAULT_CONNECT_TYPE;
+                        }
+                        return v.toString();
+                    })
+                .build();
 
         this.port =
-                ConfigOption.<Integer>builder("port")
-                        .defaultValue(6379)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k -> {
-                                    Object v = prop.remove(k);
-                                    if (v == null || v.toString().isEmpty()) {
-                                        return 6379;
-                                    }
-                                    return Integer.parseInt(v.toString());
-                                })
-                        .build();
+            ConfigOption.<Integer>builder("port")
+                .defaultValue(6379)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> {
+                        Object v = prop.remove(k);
+                        if (v == null || v.toString().isEmpty()) {
+                            return 6379;
+                        }
+                        return Integer.parseInt(v.toString());
+                    })
+                .build();
     }
 
     public static RedisSinkConfigOption of(Properties properties) {

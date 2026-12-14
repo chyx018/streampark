@@ -27,12 +27,13 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
 import org.apache.http.message.BasicHeader;
-import org.elasticsearch.client.RestClientBuilder;
 
+import org.elasticsearch.client.RestClientBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class RestClientFactoryImpl implements RestClientFactory {
+
     private static final Logger LOG = LoggerFactory.getLogger(RestClientFactoryImpl.class);
     public final ES6Config config;
 
@@ -75,7 +76,7 @@ public class RestClientFactoryImpl implements RestClientFactory {
             requestConfigBuilder.setNormalizeUri(config.normalizeUri);
             return requestConfigBuilder;
         });
-        restClientBuilder.setDefaultHeaders(new BasicHeader[] {new BasicHeader("Content-Type", config.contentType)});
+        restClientBuilder.setDefaultHeaders(new BasicHeader[]{new BasicHeader("Content-Type", config.contentType)});
         if (config.maxRetry > 0) {
             restClientBuilder.setMaxRetryTimeoutMillis(config.maxRetry);
         }

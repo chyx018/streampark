@@ -22,15 +22,16 @@ import org.apache.streampark.flink.connector.function.TransformFunction;
 import org.apache.flink.api.common.functions.RuntimeContext;
 import org.apache.flink.streaming.connectors.elasticsearch.ElasticsearchSinkFunction;
 import org.apache.flink.streaming.connectors.elasticsearch.RequestIndexer;
+
 import org.elasticsearch.action.ActionRequest;
 import org.elasticsearch.action.delete.DeleteRequest;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.update.UpdateRequest;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class ESSinkFunction<T> implements ElasticsearchSinkFunction<T> {
+
     private static final Logger LOG = LoggerFactory.getLogger(ESSinkFunction.class);
     private final TransformFunction<T, ActionRequest> func;
 
@@ -48,7 +49,8 @@ public class ESSinkFunction<T> implements ElasticsearchSinkFunction<T> {
         } else if (request instanceof UpdateRequest) {
             indexer.add((UpdateRequest) request);
         } else {
-            LOG.error("ElasticsearchSinkFunction add ActionRequest is deprecated, please use IndexRequest|DeleteRequest|UpdateRequest ");
+            LOG.error(
+                "ElasticsearchSinkFunction add ActionRequest is deprecated, please use IndexRequest|DeleteRequest|UpdateRequest ");
             indexer.add(request);
         }
     }

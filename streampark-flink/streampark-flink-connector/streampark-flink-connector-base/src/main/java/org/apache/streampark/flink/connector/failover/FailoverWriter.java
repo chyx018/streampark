@@ -41,6 +41,7 @@ public class FailoverWriter implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(FailoverWriter.class);
 
     private static final class Lock {
+
         private static volatile boolean initialized = false;
         private static final ReentrantLock lock = new ReentrantLock();
     }
@@ -61,9 +62,9 @@ public class FailoverWriter implements AutoCloseable {
                 break;
             case Console:
                 List<String> records =
-                        request.getRecords().stream()
-                                .map(x -> "(" + cleanUp(x) + ")")
-                                .collect(Collectors.toList());
+                    request.getRecords().stream()
+                        .map(x -> "(" + cleanUp(x) + ")")
+                        .collect(Collectors.toList());
                 LOG.info("failover body: [ {} ]", String.join(",", records));
                 break;
             case Kafka:
@@ -71,28 +72,29 @@ public class FailoverWriter implements AutoCloseable {
                 String topic = properties.getProperty(ConfigKeys.KEY_KAFKA_TOPIC);
                 long timestamp = System.currentTimeMillis();
                 List<String> kafkaRecords =
-                        request.getRecords().stream().map(this::cleanUp).collect(Collectors.toList());
+                    request.getRecords().stream().map(this::cleanUp).collect(Collectors.toList());
                 String sendData =
-                        String.format(
-                                "{\n\"values\":[%s],\n\"timestamp\":%d\n}\n",
-                                String.join(",", kafkaRecords), timestamp);
+                    String.format(
+                        "{\n\"values\":[%s],\n\"timestamp\":%d\n}\n",
+                        String.join(",", kafkaRecords), timestamp);
                 ProducerRecord<String, String> record =
-                        new ProducerRecord<>(topic, sendData);
+                    new ProducerRecord<>(topic, sendData);
                 try {
                     kafkaProducer
-                            .send(
-                                    record,
-                                    new Callback() {
-                                        @Override
-                                        public void onCompletion(
-                                                RecordMetadata recordMetadata, Exception e) {
-                                            LOG.info(
-                                                    "Failover successful!! storageType:Kafka,table: {},size:{}",
-                                                    table,
-                                                    request.size());
-                                        }
-                                    })
-                            .get();
+                        .send(
+                            record,
+                            new Callback() {
+
+                                @Override
+                                public void onCompletion(
+                                                         RecordMetadata recordMetadata, Exception e) {
+                                    LOG.info(
+                                        "Failover successful!! storageType:Kafka,table: {},size:{}",
+                                        table,
+                                        request.size());
+                                }
+                            })
+                        .get();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new RuntimeException(e);
@@ -109,18 +111,18 @@ public class FailoverWriter implements AutoCloseable {
                     mysqlRecords.add(String.format(" (%s,%d) ", v, mysqlTimestamp));
                 }
                 String sql =
-                        String.format(
-                                "INSERT INTO %s(`values`,`timestamp`) VALUES %s ",
-                                table, String.join(",", mysqlRecords));
+                    String.format(
+                        "INSERT INTO %s(`values`,`timestamp`) VALUES %s ",
+                        table, String.join(",", mysqlRecords));
                 JdbcUtils.update(sql, properties);
                 LOG.info(
-                        "Failover successful!! storageType:MySQL,table: {},size:{}",
-                        table,
-                        request.size());
+                    "Failover successful!! storageType:MySQL,table: {},size:{}",
+                    table,
+                    request.size());
                 break;
             default:
                 throw new UnsupportedOperationException(
-                        "[StreamPark] unsupported failover storageType:" + failoverStorage);
+                    "[StreamPark] unsupported failover storageType:" + failoverStorage);
         }
     }
 
@@ -131,11 +133,11 @@ public class FailoverWriter implements AutoCloseable {
                 if (!Lock.initialized) {
                     Lock.initialized = true;
                     properties.put(
-                            "key.serializer",
-                            "org.apache.kafka.common.serialization.StringSerializer");
+                        "key.serializer",
+                        "org.apache.kafka.common.serialization.StringSerializer");
                     properties.put(
-                            "value.serializer",
-                            "org.apache.kafka.common.serialization.StringSerializer");
+                        "value.serializer",
+                        "org.apache.kafka.common.serialization.StringSerializer");
                     kafkaProducer = new KafkaProducer<>(properties);
                 }
             } catch (Exception exception) {
@@ -156,18 +158,18 @@ public class FailoverWriter implements AutoCloseable {
                     properties.put(ConfigKeys.KEY_ALIAS, "failover-" + table);
                     java.sql.Connection mysqlConnect = JdbcUtils.getConnection(properties);
                     java.sql.ResultSet mysqlTable =
-                            mysqlConnect
-                                    .getMetaData()
-                                    .getTables(null, null, table, new String[] {"TABLE", "VIEW"});
+                        mysqlConnect
+                            .getMetaData()
+                            .getTables(null, null, table, new String[]{"TABLE", "VIEW"});
                     if (!mysqlTable.next()) {
                         JdbcUtils.execute(
-                                mysqlConnect,
-                                String.format(
-                                        "create table %s (`values` text, `timestamp` bigint)",
-                                        table));
+                            mysqlConnect,
+                            String.format(
+                                "create table %s (`values` text, `timestamp` bigint)",
+                                table));
                         LOG.warn(
-                                "Failover storageType:MySQL,table: {} is not exist,auto created...",
-                                table);
+                            "Failover storageType:MySQL,table: {} is not exist,auto created...",
+                            table);
                     }
                 }
             } catch (Exception exception) {

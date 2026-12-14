@@ -41,7 +41,7 @@ public class FailoverChecker implements AutoCloseable {
         ThreadFactory factory = ThreadUtils.threadFactory("FailoverChecker");
         scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(factory);
         scheduledExecutorService.scheduleWithFixedDelay(
-                this::checkBuffers, delayTime, delayTime, TimeUnit.MILLISECONDS);
+            this::checkBuffers, delayTime, delayTime, TimeUnit.MILLISECONDS);
         LOG.info("Build Sink scheduled checker, timeout (microSeconds) = {}", delayTime);
     }
 

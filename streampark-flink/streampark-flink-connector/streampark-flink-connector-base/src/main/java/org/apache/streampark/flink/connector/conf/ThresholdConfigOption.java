@@ -38,72 +38,71 @@ public class ThresholdConfigOption {
         String prefix = prefixStr != null ? prefixStr : "";
 
         this.bufferSize =
-                ConfigOption.<Integer>builder("threshold.bufferSize")
-                        .defaultValue(1000)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("threshold.bufferSize")
+                .defaultValue(1000)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.queueCapacity =
-                ConfigOption.<Integer>builder("threshold.queueCapacity")
-                        .defaultValue(10000)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("threshold.queueCapacity")
+                .defaultValue(10000)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.delayTime =
-                ConfigOption.<Long>builder("threshold.delayTime")
-                        .defaultValue(1000L)
-                        .classType(Long.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Long>builder("threshold.delayTime")
+                .defaultValue(1000L)
+                .classType(Long.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.timeout =
-                ConfigOption.<Integer>builder("threshold.requestTimeout")
-                        .defaultValue(2000)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("threshold.requestTimeout")
+                .defaultValue(2000)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.numWriters =
-                ConfigOption.<Integer>builder("threshold.numWriters")
-                        .defaultValue(Runtime.getRuntime().availableProcessors())
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("threshold.numWriters")
+                .defaultValue(Runtime.getRuntime().availableProcessors())
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.maxRetries =
-                ConfigOption.<Integer>builder("threshold.retries")
-                        .defaultValue(3)
-                        .classType(Integer.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<Integer>builder("threshold.retries")
+                .defaultValue(3)
+                .classType(Integer.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
 
         this.storageType =
-                ConfigOption.<FailoverStorageType>builder("failover.storage")
-                        .defaultValue(FailoverStorageType.NONE)
-                        .classType(FailoverStorageType.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .handle(
-                                k ->
-                                        FailoverStorageType.get(
-                                                prop.getProperty(k, FailoverStorageType.NONE.name())))
-                        .build();
+            ConfigOption.<FailoverStorageType>builder("failover.storage")
+                .defaultValue(FailoverStorageType.NONE)
+                .classType(FailoverStorageType.class)
+                .prefix(prefix)
+                .properties(prop)
+                .handle(
+                    k -> FailoverStorageType.get(
+                        prop.getProperty(k, FailoverStorageType.NONE.name())))
+                .build();
 
         this.failoverTable =
-                ConfigOption.<String>builder("failover.table")
-                        .defaultValue("")
-                        .classType(String.class)
-                        .prefix(prefix)
-                        .properties(prop)
-                        .build();
+            ConfigOption.<String>builder("failover.table")
+                .defaultValue("")
+                .classType(String.class)
+                .prefix(prefix)
+                .properties(prop)
+                .build();
     }
 
     public static ThresholdConfigOption of(String prefixStr) {

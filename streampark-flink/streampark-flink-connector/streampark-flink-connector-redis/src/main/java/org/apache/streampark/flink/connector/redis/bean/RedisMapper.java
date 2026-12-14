@@ -24,11 +24,12 @@ import org.apache.flink.streaming.connectors.redis.common.mapper.RedisCommandDes
 
 /** Redis command mapper. */
 public class RedisMapper<T>
-        implements org.apache.flink.streaming.connectors.redis.common.mapper.RedisMapper<T> {
+    implements
+        org.apache.flink.streaming.connectors.redis.common.mapper.RedisMapper<T> {
 
     public static final String INSERT_FAILOVER_TABLE_NULL_HINT = "Redis cmd insert failoverTable must not null";
     public static final String ADDITIONAL_FAILOVER_TABLE_NULL_HINT =
-            "Redis additionalKey insert failoverTable must not null";
+        "Redis additionalKey insert failoverTable must not null";
 
     private final RedisCommand cmd;
     private final String additionalKey;
@@ -36,10 +37,10 @@ public class RedisMapper<T>
     private final TransformFunction<T, String> valueFun;
 
     public RedisMapper(
-            RedisCommand cmd,
-            String additionalKey,
-            TransformFunction<T, String> keyFun,
-            TransformFunction<T, String> valueFun) {
+                       RedisCommand cmd,
+                       String additionalKey,
+                       TransformFunction<T, String> keyFun,
+                       TransformFunction<T, String> valueFun) {
         if (cmd == null) {
             throw new IllegalArgumentException(INSERT_FAILOVER_TABLE_NULL_HINT);
         }
@@ -59,10 +60,10 @@ public class RedisMapper<T>
     }
 
     public static <T> RedisMapper<T> map(
-            RedisCommand cmd,
-            String additionalKey,
-            TransformFunction<T, String> keyFun,
-            TransformFunction<T, String> valueFun) {
+                                         RedisCommand cmd,
+                                         String additionalKey,
+                                         TransformFunction<T, String> keyFun,
+                                         TransformFunction<T, String> valueFun) {
         return new RedisMapper<>(cmd, additionalKey, keyFun, valueFun);
     }
 

@@ -17,35 +17,34 @@
 
 package org.apache.streampark.flink.connector.failover;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class SinkRequestTest {
 
     @Test
     void sqlStatement() {
         List<String> statementsList =
-                Arrays.asList(
-                        "insert into table_1(col1, col2) values(1, 2)",
-                        "insert into table_1(col1, col2) values(11, 22)",
-                        "insert into table_1(col1, col2, col3) values(11, 22, 33)",
-                        "insert into table_2(col1, col2, col3) values(11, 22, 33)");
+            Arrays.asList(
+                "insert into table_1(col1, col2) values(1, 2)",
+                "insert into table_1(col1, col2) values(11, 22)",
+                "insert into table_1(col1, col2, col3) values(11, 22, 33)",
+                "insert into table_2(col1, col2, col3) values(11, 22, 33)");
 
         SinkRequest sinkRequest = new SinkRequest(statementsList);
 
         List<String> expectedSqlStatement =
-                Arrays.asList(
-                        "insert into table_2(col1, col2, col3) VALUES (11, 22, 33)",
-                        "insert into table_1(col1, col2) VALUES (1, 2),(11, 22)",
-                        "insert into table_1(col1, col2, col3) VALUES (11, 22, 33)");
+            Arrays.asList(
+                "insert into table_2(col1, col2, col3) VALUES (11, 22, 33)",
+                "insert into table_1(col1, col2) VALUES (1, 2),(11, 22)",
+                "insert into table_1(col1, col2, col3) VALUES (11, 22, 33)");
 
         assertThat(new HashSet<>(sinkRequest.getSqlStatement()))
-                .isEqualTo(new HashSet<>(expectedSqlStatement));
+            .isEqualTo(new HashSet<>(expectedSqlStatement));
     }
 }

@@ -49,14 +49,15 @@ public class JdbcASyncFunction<T, R> extends RichAsyncFunction<T, R> {
 
     @FunctionalInterface
     public interface JdbcResultFunction<T, R> extends java.io.Serializable {
+
         R apply(T input, Map<String, Object> row);
     }
 
     public JdbcASyncFunction(
-            TransformFunction<T, String> sqlFun,
-            JdbcResultFunction<T, R> resultFun,
-            Properties jdbc,
-            int capacity) {
+                             TransformFunction<T, String> sqlFun,
+                             JdbcResultFunction<T, R> resultFun,
+                             Properties jdbc,
+                             int capacity) {
         this.sqlFun = sqlFun;
         this.resultFun = resultFun;
         this.jdbc = jdbc;
@@ -78,20 +79,20 @@ public class JdbcASyncFunction<T, R> extends RichAsyncFunction<T, R> {
     @Override
     public void asyncInvoke(T input, ResultFuture<R> resultFuture) {
         CompletableFuture.supplyAsync(() -> JdbcUtils.select(sqlFun.transform(input), jdbc), executorService)
-                .thenAccept(
-                        result -> {
-                            List<R> outputs = new ArrayList<>();
-                            if (result == null || !result.iterator().hasNext()) {
-                                outputs.add(resultFun.apply(input, Collections.emptyMap()));
-                            } else {
-                                for (Map<String, ?> row : result) {
-                                    @SuppressWarnings("unchecked")
-                                    Map<String, Object> castRow = (Map<String, Object>) row;
-                                    outputs.add(resultFun.apply(input, castRow));
-                                }
-                            }
-                            resultFuture.complete(outputs);
-                        });
+            .thenAccept(
+                result -> {
+                    List<R> outputs = new ArrayList<>();
+                    if (result == null || !result.iterator().hasNext()) {
+                        outputs.add(resultFun.apply(input, Collections.emptyMap()));
+                    } else {
+                        for (Map<String, ?> row : result) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> castRow = (Map<String, Object>) row;
+                            outputs.add(resultFun.apply(input, castRow));
+                        }
+                    }
+                    resultFuture.complete(outputs);
+                });
     }
 
     @Override

@@ -35,10 +35,10 @@ public class SinkRequest {
     private static final Logger LOG = LoggerFactory.getLogger(SinkRequest.class);
 
     private static final Pattern TABLE_REGEXP =
-            Pattern.compile(
-                    "(insert\\s+into|update|delete)\\s+(.*?)(\\(|\\s+)", Pattern.CASE_INSENSITIVE);
+        Pattern.compile(
+            "(insert\\s+into|update|delete)\\s+(.*?)(\\(|\\s+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern INSERT_REGEXP =
-            Pattern.compile("^(.*?)\\s+(values|value)(.*)", Pattern.CASE_INSENSITIVE);
+        Pattern.compile("^(.*?)\\s+(values|value)(.*)", Pattern.CASE_INSENSITIVE);
 
     private final List<String> records;
     private int attemptCounter;
@@ -85,9 +85,9 @@ public class SinkRequest {
         if (!prefixMap.isEmpty()) {
             for (Map.Entry<String, List<String>> entry : prefixMap.entrySet()) {
                 result.add(
-                        String.format(
-                                "%s VALUES %s",
-                                entry.getKey(), String.join(",", entry.getValue())));
+                    String.format(
+                        "%s VALUES %s",
+                        entry.getKey(), String.join(",", entry.getValue())));
             }
         }
 

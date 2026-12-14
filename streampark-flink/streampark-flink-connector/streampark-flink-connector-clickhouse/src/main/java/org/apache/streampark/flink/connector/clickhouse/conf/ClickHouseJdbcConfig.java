@@ -16,15 +16,22 @@
  */
 
 package org.apache.streampark.flink.connector.clickhouse.conf;
-import java.io.Serializable; import java.util.Properties;
+
+import java.io.Serializable;
+import java.util.Properties;
 public class ClickHouseJdbcConfig implements Serializable {
+
     public final ClickHouseSinkConfigOption sinkOption;
     public final String user, password, jdbcUrl, driverClassName;
-    public final int batchSize; public final long flushInterval;
+    public final int batchSize;
+    public final long flushInterval;
     public ClickHouseJdbcConfig(Properties parameters) {
         sinkOption = ClickHouseSinkConfigOption.of(parameters);
-        user = sinkOption.user.get(); password = sinkOption.password.get();
-        jdbcUrl = sinkOption.jdbcUrl.get(); driverClassName = sinkOption.driverClassName.get();
-        batchSize = sinkOption.batchSize.get(); flushInterval = sinkOption.flushInterval.get();
+        user = sinkOption.user.get();
+        password = sinkOption.password.get();
+        jdbcUrl = sinkOption.jdbcUrl.get();
+        driverClassName = sinkOption.driverClassName.get();
+        batchSize = sinkOption.batchSize.get();
+        flushInterval = sinkOption.flushInterval.get();
     }
 }

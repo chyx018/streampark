@@ -23,6 +23,7 @@ import org.apache.streampark.flink.connector.influx.bean.InfluxEntity;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.functions.sink.RichSinkFunction;
 import org.apache.flink.streaming.api.functions.sink.SinkFunction;
+
 import org.influxdb.InfluxDB;
 import org.influxdb.InfluxDBFactory;
 import org.influxdb.dto.Point;
@@ -65,11 +66,11 @@ public class InfluxFunction<T> extends RichSinkFunction<T> {
         Map<String, String> tag = endpoint.getTags(value);
         Map<String, Object> fields = endpoint.getFields(value);
         Point point =
-                Point.measurement(endpoint.getMeasurement())
-                        .time(System.currentTimeMillis(), TimeUnit.MILLISECONDS)
-                        .tag(tag)
-                        .fields(fields)
-                        .build();
+            Point.measurement(endpoint.getMeasurement())
+                .time(System.currentTimeMillis(), TimeUnit.MILLISECONDS)
+                .tag(tag)
+                .fields(fields)
+                .build();
         influxDB.write(endpoint.getDatabase(), endpoint.getRetentionPolicy(), point);
     }
 

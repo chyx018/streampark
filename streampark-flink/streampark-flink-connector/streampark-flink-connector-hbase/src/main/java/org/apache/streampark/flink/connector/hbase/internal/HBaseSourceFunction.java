@@ -31,7 +31,6 @@ import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
 import org.apache.flink.streaming.api.checkpoint.CheckpointedFunction;
 import org.apache.flink.streaming.api.functions.source.RichSourceFunction;
-import org.apache.flink.streaming.api.functions.source.SourceFunction;
 import org.apache.hadoop.hbase.client.Result;
 import org.apache.hadoop.hbase.client.ResultScanner;
 import org.apache.hadoop.hbase.client.Table;
@@ -44,7 +43,9 @@ import java.util.Properties;
 
 /** HBase source function with checkpoint state support. */
 public class HBaseSourceFunction<R> extends RichSourceFunction<R>
-        implements CheckpointedFunction, CheckpointListener {
+    implements
+        CheckpointedFunction,
+        CheckpointListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(HBaseSourceFunction.class);
     private static final String OFFSETS_STATE_NAME = "hbase-source-query-states";
@@ -62,23 +63,24 @@ public class HBaseSourceFunction<R> extends RichSourceFunction<R>
     private R last;
 
     public HBaseSourceFunction(
-            Properties prop,
-            HBaseQueryFunction<R> queryFunc,
-            HBaseResultFunction<R> resultFunc,
-            RunningFunction runningFunc,
-            TypeInformation<R> typeInfo) {
+                               Properties prop,
+                               HBaseQueryFunction<R> queryFunc,
+                               HBaseResultFunction<R> resultFunc,
+                               RunningFunction runningFunc,
+                               TypeInformation<R> typeInfo) {
         this.prop = prop;
         this.queryFunc = queryFunc;
         this.resultFunc = resultFunc;
         this.runningFunc =
-                runningFunc != null
-                        ? runningFunc
-                        : new RunningFunction() {
-                            @Override
-                            public Boolean running() {
-                                return true;
-                            }
-                        };
+            runningFunc != null
+                ? runningFunc
+                : new RunningFunction() {
+
+                    @Override
+                    public Boolean running() {
+                        return true;
+                    }
+                };
         this.typeInfo = typeInfo;
     }
 
@@ -95,7 +97,7 @@ public class HBaseSourceFunction<R> extends RichSourceFunction<R>
                     query = queryFunc.query(last);
                     if (query == null || query.getTable() == null) {
                         throw new IllegalArgumentException(
-                                "[StreamPark] HBaseSource query and query's param table must not be null ");
+                            "[StreamPark] HBaseSource query and query's param table must not be null ");
                     }
                     table = query.getTable(prop);
                     ResultScanner scanner = table.getScanner(query);
@@ -138,7 +140,7 @@ public class HBaseSourceFunction<R> extends RichSourceFunction<R>
         LOG.info("HBaseSource snapshotState initialize");
         @SuppressWarnings("unchecked")
         TypeInformation<R> stateType =
-                typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
+            typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
         state = FlinkUtils.getUnionListState(context, OFFSETS_STATE_NAME, stateType);
         Iterator<R> it = state.get().iterator();
         if (it.hasNext()) {

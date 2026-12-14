@@ -25,6 +25,7 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 public class ESConfig implements Serializable {
+
     public final ESSinkConfigOption sinkOption;
     public final boolean disableFlushOnCheckpoint;
     public final List<InetSocketAddress> host;

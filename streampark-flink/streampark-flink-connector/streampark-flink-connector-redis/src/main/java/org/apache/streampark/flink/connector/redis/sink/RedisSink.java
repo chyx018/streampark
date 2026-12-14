@@ -82,14 +82,14 @@ public class RedisSink implements Sink {
         String connectType = redisConfig.connectType;
         if ("sentinel".equals(connectType)) {
             FlinkJedisSentinelConfig.Builder builder =
-                    new FlinkJedisSentinelConfig.Builder().setSentinels(redisConfig.sentinels);
+                new FlinkJedisSentinelConfig.Builder().setSentinels(redisConfig.sentinels);
             for (Map.Entry<Object, Object> entry : internalProp.entrySet()) {
                 setFieldValue(builder, entry.getKey().toString(), entry.getValue().toString(), "sentinel");
             }
             return builder.build();
         } else if ("jedisPool".equals(connectType)) {
             FlinkJedisPoolConfig.Builder builder =
-                    new FlinkJedisPoolConfig.Builder().setHost(redisConfig.host).setPort(redisConfig.port);
+                new FlinkJedisPoolConfig.Builder().setHost(redisConfig.host).setPort(redisConfig.port);
             for (Map.Entry<Object, Object> entry : internalProp.entrySet()) {
                 setFieldValue(builder, entry.getKey().toString(), entry.getValue().toString(), "jedisPool");
             }
@@ -125,31 +125,31 @@ public class RedisSink implements Sink {
         } catch (NoSuchFieldException e) {
             if ("sentinel".equals(connectType)) {
                 throw new IllegalArgumentException(
-                        "Redis config error,property:"
-                                + fieldName
-                                + " invalid,init FlinkJedisSentinelConfig error, property options:\n"
-                                + "<String masterName>,\n"
-                                + "<Set<String> sentinels>,\n"
-                                + "<int connectionTimeout>,\n"
-                                + "<int soTimeout>,\n"
-                                + "<String password>,\n"
-                                + "<int database>,\n"
-                                + "<int maxTotal>,\n"
-                                + "<int maxIdle>,\n"
-                                + "<int minIdle>");
+                    "Redis config error,property:"
+                        + fieldName
+                        + " invalid,init FlinkJedisSentinelConfig error, property options:\n"
+                        + "<String masterName>,\n"
+                        + "<Set<String> sentinels>,\n"
+                        + "<int connectionTimeout>,\n"
+                        + "<int soTimeout>,\n"
+                        + "<String password>,\n"
+                        + "<int database>,\n"
+                        + "<int maxTotal>,\n"
+                        + "<int maxIdle>,\n"
+                        + "<int minIdle>");
             }
             throw new IllegalArgumentException(
-                    "Redis config error,property:"
-                            + fieldName
-                            + " invalid,init FlinkJedisPoolConfig error,property options:\n"
-                            + "<String host>,\n"
-                            + "<int port>,\n"
-                            + "<int timeout>,\n"
-                            + "<int database>,\n"
-                            + "<String password>,\n"
-                            + "<int maxTotal>,\n"
-                            + "<int maxIdle>,\n"
-                            + "<int minIdle>");
+                "Redis config error,property:"
+                    + fieldName
+                    + " invalid,init FlinkJedisPoolConfig error,property options:\n"
+                    + "<String host>,\n"
+                    + "<int port>,\n"
+                    + "<int timeout>,\n"
+                    + "<int database>,\n"
+                    + "<String password>,\n"
+                    + "<int maxTotal>,\n"
+                    + "<int maxIdle>,\n"
+                    + "<int minIdle>");
         } catch (IllegalAccessException e) {
             throw new IllegalStateException("Failed to set Redis config field: " + fieldName, e);
         }

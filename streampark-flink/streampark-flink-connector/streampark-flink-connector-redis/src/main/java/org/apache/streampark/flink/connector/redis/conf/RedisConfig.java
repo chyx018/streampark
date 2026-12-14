@@ -42,16 +42,16 @@ public class RedisConfig implements Serializable {
             this.sentinels = new HashSet<>();
         } else {
             this.sentinels =
-                    Arrays.stream(host.split(sinkOption.getSignComma()))
-                            .map(
-                                    x -> {
-                                        if (x.contains(":")) {
-                                            return x;
-                                        }
-                                        throw new IllegalArgumentException(
-                                                "Redis sentinel host invalid {" + x + "} must match host:port ");
-                                    })
-                            .collect(Collectors.toSet());
+                Arrays.stream(host.split(sinkOption.getSignComma()))
+                    .map(
+                        x -> {
+                            if (x.contains(":")) {
+                                return x;
+                            }
+                            throw new IllegalArgumentException(
+                                "Redis sentinel host invalid {" + x + "} must match host:port ");
+                        })
+                    .collect(Collectors.toSet());
         }
     }
 }

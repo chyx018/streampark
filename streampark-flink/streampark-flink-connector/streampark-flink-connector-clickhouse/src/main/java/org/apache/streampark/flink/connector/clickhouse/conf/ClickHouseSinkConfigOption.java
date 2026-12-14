@@ -20,6 +20,7 @@ package org.apache.streampark.flink.connector.clickhouse.conf;
 import org.apache.streampark.common.conf.ConfigOption;
 import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.common.util.ConfigUtils;
+
 import org.asynchttpclient.config.AsyncHttpClientConfigDefaults;
 
 import java.io.Serializable;
@@ -30,6 +31,7 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 public class ClickHouseSinkConfigOption implements Serializable {
+
     public static final String CLICKHOUSE_SINK_PREFIX = "clickhouse.sink";
     private static final String SIGN_COMMA = ",";
 
@@ -57,29 +59,53 @@ public class ClickHouseSinkConfigOption implements Serializable {
         this.hosts = ConfigOption.<List<String>>builder("hosts").defaultValue(new ArrayList<>()).classType(List.class)
             .prefix(prefix).properties(prop).handle(k -> {
                 String v = prop.getProperty(k);
-                if (v == null) return new ArrayList<>();
+                if (v == null)
+                    return new ArrayList<>();
                 return Arrays.stream(v.split(SIGN_COMMA)).filter(s -> !s.isEmpty())
                     .map(ClickHouseSinkConfigOption::normalizeHostUrl)
                     .collect(Collectors.toList());
             }).build();
 
-        this.user = ConfigOption.<String>builder("user").required(true).classType(String.class).prefix(prefix).properties(prop).build();
-        this.password = ConfigOption.<String>builder("password").defaultValue("").classType(String.class).prefix(prefix).properties(prop).build();
-        this.database = ConfigOption.<String>builder("database").defaultValue(Constants.DEFAULT).classType(String.class).prefix(prefix).properties(prop).build();
-        this.requestTimeout = ConfigOption.<Integer>builder("requestTimeout").defaultValue(AsyncHttpClientConfigDefaults.defaultRequestTimeout()).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.connectTimeout = ConfigOption.<Integer>builder("connectTimeout").defaultValue(AsyncHttpClientConfigDefaults.defaultConnectTimeout()).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.maxRequestRetry = ConfigOption.<Integer>builder("maxRequestRetry").defaultValue(AsyncHttpClientConfigDefaults.defaultMaxRequestRetry()).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.maxConnections = ConfigOption.<Integer>builder("maxConnections").defaultValue(AsyncHttpClientConfigDefaults.defaultMaxConnections()).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.failoverTable = ConfigOption.<String>builder("failover.table").classType(String.class).prefix(prefix).properties(prop).build();
-        this.jdbcUrl = ConfigOption.<String>builder("jdbcUrl").classType(String.class).prefix(prefix).properties(prop).build();
-        this.driverClassName = ConfigOption.<String>builder("driverClassName").classType(String.class).prefix(prefix).properties(prop).build();
-        this.batchSize = ConfigOption.<Integer>builder("batchSize").defaultValue(1).classType(Integer.class).prefix(prefix).properties(prop).build();
-        this.flushInterval = ConfigOption.<Long>builder("flushInterval").defaultValue(1000L).classType(Long.class).prefix(prefix).properties(prop)
-            .handle(k -> { Object r = prop.remove(k); return r != null ? Long.parseLong(r.toString()) : 1000L; }).build();
+        this.user = ConfigOption.<String>builder("user").required(true).classType(String.class).prefix(prefix)
+            .properties(prop).build();
+        this.password = ConfigOption.<String>builder("password").defaultValue("").classType(String.class).prefix(prefix)
+            .properties(prop).build();
+        this.database = ConfigOption.<String>builder("database").defaultValue(Constants.DEFAULT).classType(String.class)
+            .prefix(prefix).properties(prop).build();
+        this.requestTimeout = ConfigOption.<Integer>builder("requestTimeout")
+            .defaultValue(AsyncHttpClientConfigDefaults.defaultRequestTimeout()).classType(Integer.class).prefix(prefix)
+            .properties(prop).build();
+        this.connectTimeout = ConfigOption.<Integer>builder("connectTimeout")
+            .defaultValue(AsyncHttpClientConfigDefaults.defaultConnectTimeout()).classType(Integer.class).prefix(prefix)
+            .properties(prop).build();
+        this.maxRequestRetry = ConfigOption.<Integer>builder("maxRequestRetry")
+            .defaultValue(AsyncHttpClientConfigDefaults.defaultMaxRequestRetry()).classType(Integer.class)
+            .prefix(prefix).properties(prop).build();
+        this.maxConnections = ConfigOption.<Integer>builder("maxConnections")
+            .defaultValue(AsyncHttpClientConfigDefaults.defaultMaxConnections()).classType(Integer.class).prefix(prefix)
+            .properties(prop).build();
+        this.failoverTable = ConfigOption.<String>builder("failover.table").classType(String.class).prefix(prefix)
+            .properties(prop).build();
+        this.jdbcUrl =
+            ConfigOption.<String>builder("jdbcUrl").classType(String.class).prefix(prefix).properties(prop).build();
+        this.driverClassName = ConfigOption.<String>builder("driverClassName").classType(String.class).prefix(prefix)
+            .properties(prop).build();
+        this.batchSize = ConfigOption.<Integer>builder("batchSize").defaultValue(1).classType(Integer.class)
+            .prefix(prefix).properties(prop).build();
+        this.flushInterval = ConfigOption.<Long>builder("flushInterval").defaultValue(1000L).classType(Long.class)
+            .prefix(prefix).properties(prop)
+            .handle(k -> {
+                Object r = prop.remove(k);
+                return r != null ? Long.parseLong(r.toString()) : 1000L;
+            }).build();
     }
 
-    public static ClickHouseSinkConfigOption of(Properties properties) { return new ClickHouseSinkConfigOption(CLICKHOUSE_SINK_PREFIX, properties); }
-    public Properties getInternalConfig() { return ConfigUtils.getConf(prop, prefix, ""); }
+    public static ClickHouseSinkConfigOption of(Properties properties) {
+        return new ClickHouseSinkConfigOption(CLICKHOUSE_SINK_PREFIX, properties);
+    }
+    public Properties getInternalConfig() {
+        return ConfigUtils.getConf(prop, prefix, "");
+    }
 
     private static String normalizeHostUrl(String host) {
         String trimmed = host.replaceAll("\\s++", "");

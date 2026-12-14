@@ -39,7 +39,8 @@ import java.util.Properties;
 
 /** JDBC two-phase commit sink for exactly-once semantics. */
 public class Jdbc2PCSinkFunction<T>
-        extends TwoPhaseCommitSinkFunction<T, Transaction, Void> {
+    extends
+        TwoPhaseCommitSinkFunction<T, Transaction, Void> {
 
     private static final Logger LOG = LoggerFactory.getLogger(Jdbc2PCSinkFunction.class);
 
@@ -49,8 +50,8 @@ public class Jdbc2PCSinkFunction<T>
 
     public Jdbc2PCSinkFunction(Properties jdbc, TransformFunction<T, String> toSQLFn) {
         super(
-                new KryoSerializer<>(Transaction.class, new ExecutionConfig()),
-                VoidSerializer.INSTANCE);
+            new KryoSerializer<>(Transaction.class, new ExecutionConfig()),
+            VoidSerializer.INSTANCE);
         if (toSQLFn == null) {
             throw new IllegalArgumentException("[StreamPark] ToSQLFunction can not be null");
         }
@@ -70,8 +71,7 @@ public class Jdbc2PCSinkFunction<T>
     }
 
     @Override
-    protected void invoke(Transaction transaction, T value, SinkFunction.Context context)
-            throws Exception {
+    protected void invoke(Transaction transaction, T value, SinkFunction.Context context) throws Exception {
         String sql = toSQLFunc.transform(value);
         if (!sql.toUpperCase().trim().startsWith("INSERT")) {
             transaction.setInsertMode(false);

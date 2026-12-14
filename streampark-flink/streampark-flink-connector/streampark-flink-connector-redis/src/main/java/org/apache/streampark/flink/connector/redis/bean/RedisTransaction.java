@@ -50,6 +50,7 @@ public class RedisTransaction<T> implements Serializable {
     }
 
     public static class Entry<T> implements Serializable {
+
         public final RedisMapper<T> mapper;
         public final T value;
         public final int ttl;

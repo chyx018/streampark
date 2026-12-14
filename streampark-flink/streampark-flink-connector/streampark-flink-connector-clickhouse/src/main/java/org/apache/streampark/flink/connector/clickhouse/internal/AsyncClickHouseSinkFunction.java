@@ -22,12 +22,17 @@ import org.apache.streampark.flink.connector.clickhouse.util.ClickhouseConvertUt
 import org.apache.streampark.flink.connector.failover.FailoverChecker;
 import org.apache.streampark.flink.connector.failover.SinkBuffer;
 import org.apache.streampark.flink.connector.function.TransformFunction;
+
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.functions.sink.RichSinkFunction;
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Properties;
 
 public class AsyncClickHouseSinkFunction<T> extends RichSinkFunction<T> {
+
     private static final Logger LOG = LoggerFactory.getLogger(AsyncClickHouseSinkFunction.class);
     private static final Object LOCK = new Object();
     private static volatile boolean initialized = false;
@@ -40,10 +45,12 @@ public class AsyncClickHouseSinkFunction<T> extends RichSinkFunction<T> {
     private volatile boolean isClosed = false;
 
     public AsyncClickHouseSinkFunction(Properties properties, TransformFunction<T, String> sqlFunc) {
-        this.properties = properties; this.sqlFunc = sqlFunc;
+        this.properties = properties;
+        this.sqlFunc = sqlFunc;
     }
 
-    @Override public void open(Configuration config) throws Exception {
+    @Override
+    public void open(Configuration config) throws Exception {
         if (!initialized) {
             synchronized (LOCK) {
                 if (!initialized) {
@@ -59,20 +66,31 @@ public class AsyncClickHouseSinkFunction<T> extends RichSinkFunction<T> {
         }
     }
 
-    @Override public void invoke(T value) throws Exception {
+    @Override
+    public void invoke(T value) throws Exception {
         String sql = sqlFunc != null ? sqlFunc.transform(value) : ClickhouseConvertUtils.convert(value);
-        try { sinkBuffer.put(sql); }
-        catch (Exception e) { LOG.error("Error while sending data to Clickhouse, record = {}", sql, e); throw e; }
+        try {
+            sinkBuffer.put(sql);
+        } catch (Exception e) {
+            LOG.error("Error while sending data to Clickhouse, record = {}", sql, e);
+            throw e;
+        }
     }
 
-    @Override public void close() throws Exception {
-        if (!isClosed) synchronized (LOCK) {
-            if (!isClosed) {
-                if (sinkBuffer != null) sinkBuffer.close();
-                if (clickHouseWriter != null) clickHouseWriter.close();
-                if (failoverChecker != null) failoverChecker.close();
-                isClosed = true; super.close();
+    @Override
+    public void close() throws Exception {
+        if (!isClosed)
+            synchronized (LOCK) {
+                if (!isClosed) {
+                    if (sinkBuffer != null)
+                        sinkBuffer.close();
+                    if (clickHouseWriter != null)
+                        clickHouseWriter.close();
+                    if (failoverChecker != null)
+                        failoverChecker.close();
+                    isClosed = true;
+                    super.close();
+                }
             }
-        }
     }
 }

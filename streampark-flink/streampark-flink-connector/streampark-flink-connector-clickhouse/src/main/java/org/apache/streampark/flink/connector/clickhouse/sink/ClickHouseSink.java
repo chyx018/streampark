@@ -16,37 +16,54 @@
  */
 
 package org.apache.streampark.flink.connector.clickhouse.sink;
+
 import org.apache.streampark.common.util.Utils;
 import org.apache.streampark.flink.connector.clickhouse.internal.AsyncClickHouseSinkFunction;
 import org.apache.streampark.flink.connector.clickhouse.internal.ClickHouseSinkFunction;
 import org.apache.streampark.flink.connector.function.TransformFunction;
 import org.apache.streampark.flink.connector.sink.Sink;
 import org.apache.streampark.flink.core.scala.StreamingContext;
+
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.DataStreamSink;
+
 import java.util.Properties;
 public class ClickHouseSink implements Sink {
+
     public static final String SINK_NULL_HINT_MSG = "Sink Stream must not null";
-    private final StreamingContext ctx; private final Properties property;
-    private final int parallelism; private final String name; private final String uid;
+    private final StreamingContext ctx;
+    private final Properties property;
+    private final int parallelism;
+    private final String name;
+    private final String uid;
     private final Properties prop;
     public ClickHouseSink(StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
-        this.ctx = ctx; this.property = property != null ? property : new Properties();
-        this.parallelism = parallelism; this.name = name; this.uid = uid;
+        this.ctx = ctx;
+        this.property = property != null ? property : new Properties();
+        this.parallelism = parallelism;
+        this.name = name;
+        this.uid = uid;
         this.prop = Utils.toProperties(ctx.parameter.toMap());
         Utils.copyProperties(this.property, prop);
     }
-    public static ClickHouseSink of(StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
+    public static ClickHouseSink of(StreamingContext ctx, Properties property, int parallelism, String name,
+                                    String uid) {
         return new ClickHouseSink(ctx, property, parallelism, name, uid);
     }
     public <T> DataStreamSink<T> asyncSink(DataStream<T> stream, TransformFunction<T, String> toSQLFn) {
-        if (stream == null) throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
+        if (stream == null)
+            throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
         return afterSink(stream.addSink(new AsyncClickHouseSinkFunction<>(prop, toSQLFn)), parallelism, name, uid);
     }
-    public <T> DataStreamSink<T> asyncSink(DataStream<T> stream) { return asyncSink(stream, null); }
+    public <T> DataStreamSink<T> asyncSink(DataStream<T> stream) {
+        return asyncSink(stream, null);
+    }
     public <T> DataStreamSink<T> jdbcSink(DataStream<T> stream, TransformFunction<T, String> sqlFromFn) {
-        if (stream == null) throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
+        if (stream == null)
+            throw new IllegalArgumentException(SINK_NULL_HINT_MSG);
         return afterSink(stream.addSink(new ClickHouseSinkFunction<>(prop, sqlFromFn)), parallelism, name, uid);
     }
-    public <T> DataStreamSink<T> jdbcSink(DataStream<T> stream) { return jdbcSink(stream, null); }
+    public <T> DataStreamSink<T> jdbcSink(DataStream<T> stream) {
+        return jdbcSink(stream, null);
+    }
 }

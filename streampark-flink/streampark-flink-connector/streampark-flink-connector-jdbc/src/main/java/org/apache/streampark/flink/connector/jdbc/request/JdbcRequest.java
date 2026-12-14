@@ -44,22 +44,22 @@ public class JdbcRequest<T> {
     }
 
     public <R> SingleOutputStreamOperator<R> requestOrdered(
-            TransformFunction<T, String> sqlFun,
-            JdbcASyncFunction.JdbcResultFunction<T, R> resultFun,
-            long timeout,
-            int capacity,
-            Properties jdbc) {
+                                                            TransformFunction<T, String> sqlFun,
+                                                            JdbcASyncFunction.JdbcResultFunction<T, R> resultFun,
+                                                            long timeout,
+                                                            int capacity,
+                                                            Properties jdbc) {
         Utils.copyProperties(property, jdbc);
         JdbcASyncFunction<T, R> async = new JdbcASyncFunction<>(sqlFun, resultFun, jdbc, capacity);
         return AsyncDataStream.orderedWait(stream, async, timeout, TimeUnit.MILLISECONDS, capacity);
     }
 
     public <R> SingleOutputStreamOperator<R> requestUnordered(
-            TransformFunction<T, String> sqlFun,
-            JdbcASyncFunction.JdbcResultFunction<T, R> resultFun,
-            long timeout,
-            int capacity,
-            Properties jdbc) {
+                                                              TransformFunction<T, String> sqlFun,
+                                                              JdbcASyncFunction.JdbcResultFunction<T, R> resultFun,
+                                                              long timeout,
+                                                              int capacity,
+                                                              Properties jdbc) {
         Utils.copyProperties(property, jdbc);
         JdbcASyncFunction<T, R> async = new JdbcASyncFunction<>(sqlFun, resultFun, jdbc, capacity);
         return AsyncDataStream.unorderedWait(stream, async, timeout, TimeUnit.MILLISECONDS, capacity);

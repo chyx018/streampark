@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Properties;
 
 public class ES6Config implements Serializable {
+
     public final ES6SinkConfigOption sinkOption;
     public final boolean disableFlushOnCheckpoint;
     public final List<HttpHost> host;

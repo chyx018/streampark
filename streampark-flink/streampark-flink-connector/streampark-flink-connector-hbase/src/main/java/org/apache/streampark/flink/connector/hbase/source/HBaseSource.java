@@ -44,13 +44,13 @@ public class HBaseSource {
     }
 
     public <R> DataStreamSource<R> getDataStream(
-            HBaseQueryFunction<R> queryFunction,
-            HBaseResultFunction<R> resultFunction,
-            RunningFunction runningFunc,
-            Properties prop) {
+                                                 HBaseQueryFunction<R> queryFunction,
+                                                 HBaseResultFunction<R> resultFunction,
+                                                 RunningFunction runningFunc,
+                                                 Properties prop) {
         Utils.copyProperties(property, prop);
         HBaseSourceFunction<R> sourceFunction =
-                new HBaseSourceFunction<>(prop, queryFunction, resultFunction, runningFunc, null);
+            new HBaseSourceFunction<>(prop, queryFunction, resultFunction, runningFunc, null);
         return ctx.getJavaEnv().addSource(sourceFunction);
     }
 }

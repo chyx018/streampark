@@ -25,7 +25,7 @@ import java.io.Serializable;
 public interface Sink extends Serializable {
 
     default <T> DataStreamSink<T> afterSink(
-            DataStreamSink<T> sink, int parallelism, String name, String uid) {
+                                            DataStreamSink<T> sink, int parallelism, String name, String uid) {
         if (parallelism > 0) {
             sink.setParallelism(parallelism);
         }

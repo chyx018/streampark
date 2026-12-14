@@ -30,14 +30,14 @@ import org.apache.flink.streaming.connectors.redis.common.config.FlinkJedisConfi
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import redis.clients.jedis.Transaction;
 
 import java.util.Optional;
 
 /** Exactly-once Redis sink function using two-phase commit. */
 public class Redis2PCSinkFunction<T>
-        extends TwoPhaseCommitSinkFunction<T, RedisTransaction<T>, Void> {
+    extends
+        TwoPhaseCommitSinkFunction<T, RedisTransaction<T>, Void> {
 
     private static final Logger LOG = LoggerFactory.getLogger(Redis2PCSinkFunction.class);
 
@@ -47,8 +47,8 @@ public class Redis2PCSinkFunction<T>
     @SuppressWarnings("unchecked")
     public Redis2PCSinkFunction(FlinkJedisConfigBase jedisConfig, RedisMapper<T> mapper, int ttl) {
         super(
-                new KryoSerializer<>((Class<RedisTransaction<T>>) (Class<?>) RedisTransaction.class, new ExecutionConfig()),
-                VoidSerializer.INSTANCE);
+            new KryoSerializer<>((Class<RedisTransaction<T>>) (Class<?>) RedisTransaction.class, new ExecutionConfig()),
+            VoidSerializer.INSTANCE);
         this.jedisConfig = jedisConfig;
         this.mapper = mapper;
         this.defaultTtl = ttl;

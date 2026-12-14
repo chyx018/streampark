@@ -17,15 +17,14 @@
 
 package org.apache.streampark.flink.connector.redis.bean;
 
+import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
 import org.apache.flink.streaming.connectors.redis.common.config.FlinkJedisConfigBase;
 import org.apache.flink.streaming.connectors.redis.common.config.FlinkJedisPoolConfig;
 import org.apache.flink.streaming.connectors.redis.common.config.FlinkJedisSentinelConfig;
 import org.apache.flink.streaming.connectors.redis.common.mapper.RedisCommand;
 
-import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisSentinelPool;
@@ -114,8 +113,8 @@ public class RedisContainer {
             case ZADD:
                 if (transaction.isPresent()) {
                     transaction
-                            .get()
-                            .zadd(mapper.getCommandDescription().getAdditionalKey(), Double.parseDouble(value), key);
+                        .get()
+                        .zadd(mapper.getCommandDescription().getAdditionalKey(), Double.parseDouble(value), key);
                 } else {
                     container.zadd(mapper.getCommandDescription().getAdditionalKey(), value, key);
                 }
@@ -132,12 +131,12 @@ public class RedisContainer {
                     transaction.get().hset(mapper.getCommandDescription().getAdditionalKey(), key, value);
                 } else {
                     container.hset(
-                            mapper.getCommandDescription().getAdditionalKey(), key, value, Integer.MAX_VALUE);
+                        mapper.getCommandDescription().getAdditionalKey(), key, value, Integer.MAX_VALUE);
                 }
                 break;
             default:
                 throw new IllegalArgumentException(
-                        "[StreamPark] RedisSink:Cannot process such data type: " + command);
+                    "[StreamPark] RedisSink:Cannot process such data type: " + command);
         }
     }
 
@@ -165,28 +164,28 @@ public class RedisContainer {
             if (jedisConfig instanceof FlinkJedisPoolConfig) {
                 FlinkJedisPoolConfig jedisPoolConfig = (FlinkJedisPoolConfig) jedisConfig;
                 JedisPool jedisPool =
-                        new JedisPool(
-                                genericObjectPoolConfig,
-                                jedisPoolConfig.getHost(),
-                                jedisPoolConfig.getPort(),
-                                jedisPoolConfig.getConnectionTimeout(),
-                                jedisPoolConfig.getPassword(),
-                                jedisPoolConfig.getDatabase());
+                    new JedisPool(
+                        genericObjectPoolConfig,
+                        jedisPoolConfig.getHost(),
+                        jedisPoolConfig.getPort(),
+                        jedisPoolConfig.getConnectionTimeout(),
+                        jedisPoolConfig.getPassword(),
+                        jedisPoolConfig.getDatabase());
                 bahirRedisContainer =
-                        new org.apache.flink.streaming.connectors.redis.common.container.RedisContainer(jedisPool);
+                    new org.apache.flink.streaming.connectors.redis.common.container.RedisContainer(jedisPool);
             } else {
                 FlinkJedisSentinelConfig jedisSentinelConfig = (FlinkJedisSentinelConfig) jedisConfig;
                 JedisSentinelPool jedisSentinelPool =
-                        new JedisSentinelPool(
-                                jedisSentinelConfig.getMasterName(),
-                                jedisSentinelConfig.getSentinels(),
-                                genericObjectPoolConfig,
-                                jedisSentinelConfig.getSoTimeout(),
-                                jedisSentinelConfig.getPassword(),
-                                jedisSentinelConfig.getDatabase());
+                    new JedisSentinelPool(
+                        jedisSentinelConfig.getMasterName(),
+                        jedisSentinelConfig.getSentinels(),
+                        genericObjectPoolConfig,
+                        jedisSentinelConfig.getSoTimeout(),
+                        jedisSentinelConfig.getPassword(),
+                        jedisSentinelConfig.getDatabase());
                 bahirRedisContainer =
-                        new org.apache.flink.streaming.connectors.redis.common.container.RedisContainer(
-                                jedisSentinelPool);
+                    new org.apache.flink.streaming.connectors.redis.common.container.RedisContainer(
+                        jedisSentinelPool);
             }
             RedisContainer redisContainer = new RedisContainer(bahirRedisContainer);
             redisContainer.open();

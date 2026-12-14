@@ -24,15 +24,20 @@ import org.elasticsearch.common.xcontent.XContentType;
 import java.lang.reflect.Field;
 
 public final class ElasticsearchUtils {
-    private ElasticsearchUtils() {}
+
+    private ElasticsearchUtils() {
+    }
 
     public static IndexRequest indexRequest(String index, String indexType, String id, String source) {
         return indexRequest(index, indexType, id, source, XContentType.JSON);
     }
 
-    public static IndexRequest indexRequest(String index, String indexType, String id, String source, XContentType xContentType) {
-        if (source == null) throw new IllegalArgumentException("IndexRequest error:source can not be null...");
-        if (xContentType == null) throw new IllegalArgumentException("IndexRequest error:xContentType can not be null...");
+    public static IndexRequest indexRequest(String index, String indexType, String id, String source,
+                                            XContentType xContentType) {
+        if (source == null)
+            throw new IllegalArgumentException("IndexRequest error:source can not be null...");
+        if (xContentType == null)
+            throw new IllegalArgumentException("IndexRequest error:xContentType can not be null...");
         IndexRequest indexReq = new IndexRequest(index, indexType, id);
         setField(indexReq, "source", new BytesArray(source));
         setField(indexReq, "contentType", xContentType);

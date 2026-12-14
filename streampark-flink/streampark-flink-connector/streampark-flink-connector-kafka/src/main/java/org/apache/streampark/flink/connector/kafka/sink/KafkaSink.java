@@ -53,16 +53,17 @@ public class KafkaSink<T> implements Sink {
     }
 
     public static <T> KafkaSink<T> of(
-            StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
+                                      StreamingContext ctx, Properties property, int parallelism, String name,
+                                      String uid) {
         return new KafkaSink<>(ctx, property, parallelism, name, uid);
     }
 
     public DataStreamSink<T> sink(
-            DataStream<T> stream,
-            String alias,
-            String topic,
-            SerializationSchema<T> serializer,
-            FlinkKafkaPartitioner<T> partitioner) {
+                                  DataStream<T> stream,
+                                  String alias,
+                                  String topic,
+                                  SerializationSchema<T> serializer,
+                                  FlinkKafkaPartitioner<T> partitioner) {
 
         Properties prop = ConfigUtils.getKafkaSinkConf(ctx.parameter.toMap(), topic, alias != null ? alias : "");
         Utils.copyProperties(property, prop);
@@ -85,27 +86,27 @@ public class KafkaSink<T> implements Sink {
                     break;
                 default:
                     throw new IllegalArgumentException(
-                            "[StreamPark] kafka.sink semantic error,must be (AT_LEAST_ONCE|EXACTLY_ONCE|NONE) ");
+                        "[StreamPark] kafka.sink semantic error,must be (AT_LEAST_ONCE|EXACTLY_ONCE|NONE) ");
             }
         }
 
         @SuppressWarnings("unchecked")
         SerializationSchema<T> ser =
-                serializer != null ? serializer : (SerializationSchema<T>) new SimpleStringSchema();
+            serializer != null ? serializer : (SerializationSchema<T>) new SimpleStringSchema();
         KeyedSerializationSchemaWrapper<T> schema = new KeyedSerializationSchemaWrapper<>(ser);
 
         FlinkKafkaPartitioner<T> part =
-                partitioner != null ? partitioner : new KafkaEqualityPartitioner<>(ctx.getJavaEnv().getParallelism());
+            partitioner != null ? partitioner : new KafkaEqualityPartitioner<>(ctx.getJavaEnv().getParallelism());
         Optional<FlinkKafkaPartitioner<T>> customPartitioner = Optional.of(part);
 
         FlinkKafkaProducer<T> producer =
-                new FlinkKafkaProducer<>(
-                        topicId,
-                        schema,
-                        prop,
-                        customPartitioner,
-                        semantic,
-                        FlinkKafkaProducer.DEFAULT_KAFKA_PRODUCERS_POOL_SIZE);
+            new FlinkKafkaProducer<>(
+                topicId,
+                schema,
+                prop,
+                customPartitioner,
+                semantic,
+                FlinkKafkaProducer.DEFAULT_KAFKA_PRODUCERS_POOL_SIZE);
 
         producer.setWriteTimestampToKafka(true);
         DataStreamSink<T> sink = stream.addSink(producer);

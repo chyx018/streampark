@@ -23,10 +23,6 @@ import org.apache.streampark.flink.connector.mongo.function.MongoQueryFunction;
 import org.apache.streampark.flink.connector.mongo.function.MongoResultFunction;
 import org.apache.streampark.flink.util.FlinkUtils;
 
-import com.mongodb.MongoClient;
-import com.mongodb.client.FindIterable;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.MongoCursor;
 import org.apache.flink.api.common.state.ListState;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.Configuration;
@@ -35,9 +31,12 @@ import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
 import org.apache.flink.streaming.api.checkpoint.CheckpointedFunction;
 import org.apache.flink.streaming.api.functions.source.RichSourceFunction;
-import org.apache.flink.streaming.api.functions.source.SourceFunction;
-import org.bson.Document;
 
+import com.mongodb.MongoClient;
+import com.mongodb.client.FindIterable;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.MongoCursor;
+import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +46,9 @@ import java.util.Properties;
 
 /** MongoDB source function with checkpoint state support. */
 public class MongoSourceFunction<R> extends RichSourceFunction<R>
-        implements CheckpointedFunction, CheckpointListener {
+    implements
+        CheckpointedFunction,
+        CheckpointListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(MongoSourceFunction.class);
     private static final String OFFSETS_STATE_NAME = "mongo-source-query-states";
@@ -66,25 +67,26 @@ public class MongoSourceFunction<R> extends RichSourceFunction<R>
     private R last;
 
     public MongoSourceFunction(
-            String collectionName,
-            Properties prop,
-            MongoQueryFunction<R> queryFunc,
-            MongoResultFunction<R> resultFunc,
-            RunningFunction runningFunc,
-            TypeInformation<R> typeInfo) {
+                               String collectionName,
+                               Properties prop,
+                               MongoQueryFunction<R> queryFunc,
+                               MongoResultFunction<R> resultFunc,
+                               RunningFunction runningFunc,
+                               TypeInformation<R> typeInfo) {
         this.collection = collectionName;
         this.prop = prop;
         this.queryFunc = queryFunc;
         this.resultFunc = resultFunc;
         this.runningFunc =
-                runningFunc != null
-                        ? runningFunc
-                        : new RunningFunction() {
-                            @Override
-                            public Boolean running() {
-                                return true;
-                            }
-                        };
+            runningFunc != null
+                ? runningFunc
+                : new RunningFunction() {
+
+                    @Override
+                    public Boolean running() {
+                        return true;
+                    }
+                };
         this.typeInfo = typeInfo;
     }
 
@@ -146,7 +148,7 @@ public class MongoSourceFunction<R> extends RichSourceFunction<R>
         LOG.info("MongoSource snapshotState initialize");
         @SuppressWarnings("unchecked")
         TypeInformation<R> stateType =
-                typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
+            typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
         state = FlinkUtils.getUnionListState(context, OFFSETS_STATE_NAME, stateType);
         Iterator<R> it = state.get().iterator();
         if (it.hasNext()) {

@@ -25,13 +25,11 @@ import org.apache.streampark.flink.util.FlinkUtils;
 
 import org.apache.flink.api.common.state.ListState;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
-import org.apache.flink.configuration.Configuration;
 import org.apache.flink.runtime.state.CheckpointListener;
 import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
 import org.apache.flink.streaming.api.checkpoint.CheckpointedFunction;
 import org.apache.flink.streaming.api.functions.source.RichSourceFunction;
-import org.apache.flink.streaming.api.functions.source.SourceFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,7 +41,9 @@ import java.util.Properties;
 
 /** JDBC source function with checkpoint state support. */
 public class JdbcSourceFunction<R> extends RichSourceFunction<R>
-        implements CheckpointedFunction, CheckpointListener {
+    implements
+        CheckpointedFunction,
+        CheckpointListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(JdbcSourceFunction.class);
     private static final String OFFSETS_STATE_NAME = "jdbc-source-query-states";
@@ -59,23 +59,24 @@ public class JdbcSourceFunction<R> extends RichSourceFunction<R>
     private R last;
 
     public JdbcSourceFunction(
-            Properties jdbc,
-            SQLQueryFunction<R> sqlFunc,
-            SQLResultFunction<R> resultFunc,
-            RunningFunction runningFunc,
-            TypeInformation<R> typeInfo) {
+                              Properties jdbc,
+                              SQLQueryFunction<R> sqlFunc,
+                              SQLResultFunction<R> resultFunc,
+                              RunningFunction runningFunc,
+                              TypeInformation<R> typeInfo) {
         this.jdbc = jdbc;
         this.sqlFunc = sqlFunc;
         this.resultFunc = resultFunc;
         this.runningFunc =
-                runningFunc != null
-                        ? runningFunc
-                        : new RunningFunction() {
-                            @Override
-                            public Boolean running() {
-                                return true;
-                            }
-                        };
+            runningFunc != null
+                ? runningFunc
+                : new RunningFunction() {
+
+                    @Override
+                    public Boolean running() {
+                        return true;
+                    }
+                };
         this.typeInfo = typeInfo;
     }
 
@@ -119,7 +120,7 @@ public class JdbcSourceFunction<R> extends RichSourceFunction<R>
         LOG.info("JdbcSource snapshotState initialize");
         @SuppressWarnings("unchecked")
         TypeInformation<R> stateType =
-                typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
+            typeInfo != null ? typeInfo : (TypeInformation<R>) TypeInformation.of(Object.class);
         state = FlinkUtils.getUnionListState(context, OFFSETS_STATE_NAME, stateType);
         Iterator<R> it = state.get().iterator();
         if (it.hasNext()) {

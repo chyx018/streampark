@@ -16,11 +16,16 @@
  */
 
 package org.apache.streampark.flink.connector.clickhouse.conf;
+
 import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.flink.connector.conf.ThresholdConf;
-import java.util.Base64; import java.util.List; import java.util.Properties;
+
+import java.util.Base64;
+import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.ThreadLocalRandom;
 public class ClickHouseHttpConfig extends ThresholdConf {
+
     public final ClickHouseSinkConfigOption sinkOption;
     public final String user, password, credentials;
     public final List<String> hosts;
@@ -28,12 +33,25 @@ public class ClickHouseHttpConfig extends ThresholdConf {
     public ClickHouseHttpConfig(Properties parameters) {
         super(ClickHouseSinkConfigOption.CLICKHOUSE_SINK_PREFIX, parameters);
         sinkOption = ClickHouseSinkConfigOption.of(parameters);
-        user = sinkOption.user.get(); password = sinkOption.password.get();
+        user = sinkOption.user.get();
+        password = sinkOption.password.get();
         hosts = sinkOption.hosts.get();
-        if (user == null && password == null) credentials = null;
-        else credentials = Base64.getEncoder().encodeToString((user + ":" + password).getBytes());
+        if (user == null && password == null)
+            credentials = null;
+        else
+            credentials = Base64.getEncoder().encodeToString((user + ":" + password).getBytes());
     }
-    public String getRandomHostUrl() { currentHostId = ThreadLocalRandom.current().nextInt(hosts.size()); return hosts.get(currentHostId); }
-    public String nextHost() { currentHostId = currentHostId >= hosts.size() - 1 ? 0 : currentHostId + 1; return hosts.get(currentHostId); }
-    @Override public String toString() { return String.format("{ user: %s, password: %s, hosts: %s }", user, Constants.DEFAULT_DATAMASK_STRING, String.join(",", hosts)); }
+    public String getRandomHostUrl() {
+        currentHostId = ThreadLocalRandom.current().nextInt(hosts.size());
+        return hosts.get(currentHostId);
+    }
+    public String nextHost() {
+        currentHostId = currentHostId >= hosts.size() - 1 ? 0 : currentHostId + 1;
+        return hosts.get(currentHostId);
+    }
+    @Override
+    public String toString() {
+        return String.format("{ user: %s, password: %s, hosts: %s }", user, Constants.DEFAULT_DATAMASK_STRING,
+            String.join(",", hosts));
+    }
 }

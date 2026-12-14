@@ -16,15 +16,29 @@
  */
 
 package org.apache.streampark.flink.connector.clickhouse.internal;
+
 import org.apache.streampark.common.util.ThreadUtils;
 import org.apache.streampark.flink.connector.clickhouse.conf.ClickHouseHttpConfig;
 import org.apache.streampark.flink.connector.failover.SinkRequest;
 import org.apache.streampark.flink.connector.failover.SinkWriter;
-import org.asynchttpclient.AsyncHttpClient; import org.asynchttpclient.DefaultAsyncHttpClientConfig; import org.asynchttpclient.Dsl;
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
-import java.util.ArrayList; import java.util.List;
-import java.util.concurrent.ExecutorService; import java.util.concurrent.ThreadFactory; import java.util.concurrent.BlockingQueue; import java.util.concurrent.LinkedBlockingQueue; import java.util.concurrent.ThreadPoolExecutor; import java.util.concurrent.TimeUnit; import java.util.concurrent.Executors;
+
+import org.asynchttpclient.AsyncHttpClient;
+import org.asynchttpclient.DefaultAsyncHttpClientConfig;
+import org.asynchttpclient.Dsl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 public class ClickHouseSinkWriter implements SinkWriter {
+
     private static final Logger LOG = LoggerFactory.getLogger(ClickHouseSinkWriter.class);
     private final ClickHouseHttpConfig clickHouseConfig;
     private final ExecutorService callbackService;
@@ -36,7 +50,8 @@ public class ClickHouseSinkWriter implements SinkWriter {
         this.clickHouseConfig = clickHouseConfig;
         ThreadFactory cbFactory = ThreadUtils.threadFactory("ClickHouse-writer-callback-executor");
         ThreadFactory tf = ThreadUtils.threadFactory("ClickHouse-writer");
-        callbackService = new ThreadPoolExecutor(Math.max(Runtime.getRuntime().availableProcessors()/4,2), Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), cbFactory);
+        callbackService = new ThreadPoolExecutor(Math.max(Runtime.getRuntime().availableProcessors() / 4, 2),
+            Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), cbFactory);
         recordQueue = new LinkedBlockingQueue<>(clickHouseConfig.queueCapacity);
         asyncHttpClient = Dsl.asyncHttpClient(new DefaultAsyncHttpClientConfig.Builder()
             .setRequestTimeout(clickHouseConfig.sinkOption.requestTimeout.get())
@@ -45,13 +60,20 @@ public class ClickHouseSinkWriter implements SinkWriter {
             .setMaxConnections(clickHouseConfig.sinkOption.maxConnections.get()).build());
         service = Executors.newFixedThreadPool(clickHouseConfig.numWriters, tf);
         for (int i = 0; i < clickHouseConfig.numWriters; i++) {
-            ClickHouseWriterTask task = new ClickHouseWriterTask(i, clickHouseConfig, asyncHttpClient, recordQueue, callbackService);
-            tasks.add(task); service.submit(task);
+            ClickHouseWriterTask task =
+                new ClickHouseWriterTask(i, clickHouseConfig, asyncHttpClient, recordQueue, callbackService);
+            tasks.add(task);
+            service.submit(task);
         }
     }
-    @Override public void write(SinkRequest request) {
-        try { recordQueue.put(request); }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+    @Override
+    public void write(SinkRequest request) {
+        try {
+            recordQueue.put(request);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
     }
     @Override
     public void close() {

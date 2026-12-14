@@ -40,7 +40,7 @@ public class InfluxSink implements Sink {
     private final String uid;
 
     public InfluxSink(
-            StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
+                      StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
         this.ctx = ctx;
         this.property = property != null ? property : new Properties();
         this.parallelism = parallelism;
@@ -49,7 +49,7 @@ public class InfluxSink implements Sink {
     }
 
     public static InfluxSink of(
-            StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
+                                StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
         return new InfluxSink(ctx, property, parallelism, name, uid);
     }
 

@@ -20,7 +20,6 @@ package org.apache.streampark.flink.connector.hbase.request;
 import org.apache.streampark.common.util.Utils;
 import org.apache.streampark.flink.connector.hbase.bean.HBaseQuery;
 import org.apache.streampark.flink.connector.hbase.function.HBaseQueryFunction;
-import org.apache.streampark.flink.connector.hbase.function.HBaseResultFunction;
 
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.datastream.AsyncDataStream;
@@ -29,7 +28,6 @@ import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.functions.async.ResultFuture;
 import org.apache.flink.streaming.api.functions.async.RichAsyncFunction;
 import org.apache.hadoop.hbase.client.Result;
-import org.apache.hadoop.hbase.client.ResultScanner;
 import org.apache.hadoop.hbase.client.Table;
 
 import org.slf4j.Logger;
@@ -60,22 +58,22 @@ public class HBaseRequest<T> {
     }
 
     public <R> SingleOutputStreamOperator<R> requestOrdered(
-            HBaseQueryFunction<T> queryFunc,
-            HBaseAsyncResultFunction<T, R> resultFunc,
-            long timeout,
-            int capacity,
-            Properties prop) {
+                                                            HBaseQueryFunction<T> queryFunc,
+                                                            HBaseAsyncResultFunction<T, R> resultFunc,
+                                                            long timeout,
+                                                            int capacity,
+                                                            Properties prop) {
         Utils.copyProperties(property, prop);
         HBaseAsyncFunction<T, R> async = new HBaseAsyncFunction<>(prop, queryFunc, resultFunc, capacity);
         return AsyncDataStream.orderedWait(stream, async, timeout, TimeUnit.MILLISECONDS, capacity);
     }
 
     public <R> SingleOutputStreamOperator<R> requestUnordered(
-            HBaseQueryFunction<T> queryFunc,
-            HBaseAsyncResultFunction<T, R> resultFunc,
-            long timeout,
-            int capacity,
-            Properties prop) {
+                                                              HBaseQueryFunction<T> queryFunc,
+                                                              HBaseAsyncResultFunction<T, R> resultFunc,
+                                                              long timeout,
+                                                              int capacity,
+                                                              Properties prop) {
         Utils.copyProperties(property, prop);
         HBaseAsyncFunction<T, R> async = new HBaseAsyncFunction<>(prop, queryFunc, resultFunc, capacity);
         return AsyncDataStream.unorderedWait(stream, async, timeout, TimeUnit.MILLISECONDS, capacity);
@@ -83,6 +81,7 @@ public class HBaseRequest<T> {
 
     @FunctionalInterface
     public interface HBaseAsyncResultFunction<T, R> extends java.io.Serializable {
+
         R apply(T input, Result result);
     }
 
@@ -99,10 +98,10 @@ public class HBaseRequest<T> {
         private transient ExecutorService executorService;
 
         public HBaseAsyncFunction(
-                Properties prop,
-                HBaseQueryFunction<T> queryFunc,
-                HBaseAsyncResultFunction<T, R> resultFunc,
-                int capacity) {
+                                  Properties prop,
+                                  HBaseQueryFunction<T> queryFunc,
+                                  HBaseAsyncResultFunction<T, R> resultFunc,
+                                  int capacity) {
             this.prop = prop;
             this.queryFunc = queryFunc;
             this.resultFunc = resultFunc;
@@ -117,33 +116,33 @@ public class HBaseRequest<T> {
         @Override
         public void asyncInvoke(T input, ResultFuture<R> resultFuture) {
             CompletableFuture.supplyAsync(
-                            () -> {
-                                HBaseQuery query = queryFunc.query(input);
-                                if (query == null || query.getTable() == null) {
-                                    throw new IllegalArgumentException(
-                                            "[StreamPark] HBaseRequest query and query's attr table must not be null ");
-                                }
-                                table = query.getTable(prop);
-                                try {
-                                    return table.getScanner(query);
-                                } catch (IOException e) {
-                                    throw new RuntimeException(e);
-                                }
-                            },
-                            executorService)
-                    .thenAccept(
-                            scanner -> {
-                                List<R> outputs = new ArrayList<>();
-                                boolean hasResult = false;
-                                for (Result result : scanner) {
-                                    hasResult = true;
-                                    outputs.add(resultFunc.apply(input, result));
-                                }
-                                if (!hasResult) {
-                                    outputs.add(resultFunc.apply(input, Result.EMPTY_RESULT));
-                                }
-                                resultFuture.complete(outputs);
-                            });
+                () -> {
+                    HBaseQuery query = queryFunc.query(input);
+                    if (query == null || query.getTable() == null) {
+                        throw new IllegalArgumentException(
+                            "[StreamPark] HBaseRequest query and query's attr table must not be null ");
+                    }
+                    table = query.getTable(prop);
+                    try {
+                        return table.getScanner(query);
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                },
+                executorService)
+                .thenAccept(
+                    scanner -> {
+                        List<R> outputs = new ArrayList<>();
+                        boolean hasResult = false;
+                        for (Result result : scanner) {
+                            hasResult = true;
+                            outputs.add(resultFunc.apply(input, result));
+                        }
+                        if (!hasResult) {
+                            outputs.add(resultFunc.apply(input, Result.EMPTY_RESULT));
+                        }
+                        resultFuture.complete(outputs);
+                    });
         }
 
         @Override

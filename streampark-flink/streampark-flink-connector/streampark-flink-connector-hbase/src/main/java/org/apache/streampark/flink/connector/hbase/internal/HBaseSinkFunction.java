@@ -30,7 +30,6 @@ import org.apache.hadoop.hbase.client.BufferedMutatorParams;
 import org.apache.hadoop.hbase.client.Connection;
 import org.apache.hadoop.hbase.client.Mutation;
 import org.apache.hadoop.hbase.client.Put;
-import org.apache.hadoop.hbase.client.RetriesExhaustedWithDetailsException;
 import org.apache.hadoop.hbase.client.Table;
 
 import org.slf4j.Logger;
@@ -66,13 +65,16 @@ public class HBaseSinkFunction<T> extends RichSinkFunction<T> {
     private transient ScheduledExecutorService service;
 
     public HBaseSinkFunction(
-            String tabName, Properties properties, TransformFunction<T, Iterable<Mutation>> transformFunc) {
+                             String tabName, Properties properties,
+                             TransformFunction<T, Iterable<Mutation>> transformFunc) {
         this.tabName = tabName;
         this.prop = properties;
         this.transformFunc = transformFunc;
-        Object batch = prop.getOrDefault(ConfigKeys.KEY_HBASE_COMMIT_BATCH, String.valueOf(ConfigKeys.DEFAULT_HBASE_COMMIT_BATCH));
+        Object batch =
+            prop.getOrDefault(ConfigKeys.KEY_HBASE_COMMIT_BATCH, String.valueOf(ConfigKeys.DEFAULT_HBASE_COMMIT_BATCH));
         this.commitBatch = Integer.parseInt(batch.toString());
-        Object writeSize = prop.getOrDefault(ConfigKeys.KEY_HBASE_WRITE_SIZE, String.valueOf(ConfigKeys.DEFAULT_HBASE_WRITE_SIZE));
+        Object writeSize =
+            prop.getOrDefault(ConfigKeys.KEY_HBASE_WRITE_SIZE, String.valueOf(ConfigKeys.DEFAULT_HBASE_WRITE_SIZE));
         this.writeBufferSize = Long.parseLong(writeSize.toString());
     }
 
@@ -82,18 +84,18 @@ public class HBaseSinkFunction<T> extends RichSinkFunction<T> {
         connection = HBaseClient.apply(prop).getConnection();
         TableName tableName = TableName.valueOf(tabName);
         BufferedMutator.ExceptionListener listener =
-                (exception, mutator) -> {
-                    for (int i = 0; i < exception.getNumExceptions(); i++) {
-                        LOG.error(
-                                "[StreamPark] HBaseSink Failed to sent put {},error:{}",
-                                exception.getRow(i),
-                                exception.getLocalizedMessage());
-                    }
-                };
+            (exception, mutator) -> {
+                for (int i = 0; i < exception.getNumExceptions(); i++) {
+                    LOG.error(
+                        "[StreamPark] HBaseSink Failed to sent put {},error:{}",
+                        exception.getRow(i),
+                        exception.getLocalizedMessage());
+                }
+            };
         BufferedMutatorParams mutatorParam =
-                new BufferedMutatorParams(tableName)
-                        .writeBufferSize(writeBufferSize)
-                        .listener(listener);
+            new BufferedMutatorParams(tableName)
+                .writeBufferSize(writeBufferSize)
+                .listener(listener);
         mutator = connection.getBufferedMutator(mutatorParam);
         table = connection.getTable(tableName);
     }
@@ -114,16 +116,16 @@ public class HBaseSinkFunction<T> extends RichSinkFunction<T> {
         } else if (!scheduled.get()) {
             scheduled.set(true);
             service.schedule(
-                    () -> {
-                        scheduled.set(false);
-                        try {
-                            execBatch();
-                        } catch (Exception e) {
-                            LOG.error("HBaseSink scheduled batch error", e);
-                        }
-                    },
-                    10,
-                    TimeUnit.SECONDS);
+                () -> {
+                    scheduled.set(false);
+                    try {
+                        execBatch();
+                    } catch (Exception e) {
+                        LOG.error("HBaseSink scheduled batch error", e);
+                    }
+                },
+                10,
+                TimeUnit.SECONDS);
         }
     }
 
@@ -152,9 +154,9 @@ public class HBaseSinkFunction<T> extends RichSinkFunction<T> {
                 Object[] results = new Object[mutations.size()];
                 table.batch(mutations, results);
                 LOG.info(
-                        "HBaseSink batchSize:{} use {} MS",
-                        mutations.size(),
-                        System.currentTimeMillis() - start);
+                    "HBaseSink batchSize:{} use {} MS",
+                    mutations.size(),
+                    System.currentTimeMillis() - start);
                 mutations.clear();
             }
             offset.set(0L);

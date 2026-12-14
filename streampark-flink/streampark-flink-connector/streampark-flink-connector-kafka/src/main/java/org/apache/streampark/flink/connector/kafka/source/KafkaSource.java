@@ -24,13 +24,11 @@ import org.apache.streampark.flink.connector.kafka.bean.KafkaRecord;
 import org.apache.streampark.flink.core.scala.StreamingContext;
 
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
-import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.java.typeutils.TypeExtractor;
 import org.apache.flink.streaming.connectors.kafka.FlinkKafkaConsumer;
 import org.apache.flink.streaming.connectors.kafka.KafkaDeserializationSchema;
 import org.apache.flink.streaming.connectors.kafka.internals.KafkaTopicPartition;
-
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
@@ -52,13 +50,13 @@ public class KafkaSource {
     }
 
     public static <T> FlinkKafkaConsumer<KafkaRecord<T>> getSource(
-            StreamingContext ctx,
-            Properties property,
-            String[] topics,
-            String alias,
-            KafkaDeserializationSchema<T> deserializer,
-            WatermarkStrategy<KafkaRecord<T>> strategy,
-            Serializable topicParam) {
+                                                                   StreamingContext ctx,
+                                                                   Properties property,
+                                                                   String[] topics,
+                                                                   String alias,
+                                                                   KafkaDeserializationSchema<T> deserializer,
+                                                                   WatermarkStrategy<KafkaRecord<T>> strategy,
+                                                                   Serializable topicParam) {
 
         Properties prop = ConfigUtils.getConf(ctx.parameter.toMap(), ConfigKeys.KAFKA_SOURCE_PREFIX + alias);
         Utils.copyProperties(property, prop);
@@ -70,11 +68,11 @@ public class KafkaSource {
         }
 
         Long timestamp = parseLong(prop.getProperty(
-                ConfigKeys.KEY_KAFKA_START_FROM + "." + ConfigKeys.KEY_KAFKA_START_FROM_TIMESTAMP));
+            ConfigKeys.KEY_KAFKA_START_FROM + "." + ConfigKeys.KEY_KAFKA_START_FROM_TIMESTAMP));
         StartFrom[] startFrom = StartFrom.startFrom(prop);
         if (timestamp != null && startFrom.length > 0) {
             throw new IllegalArgumentException(
-                    "[StreamPark] start.form timestamp and offset cannot be defined at the same time");
+                "[StreamPark] start.form timestamp and offset cannot be defined at the same time");
         }
 
         String topicOpt = (String) prop.remove(ConfigKeys.KEY_KAFKA_TOPIC);
@@ -85,7 +83,7 @@ public class KafkaSource {
 
         if (topicOpt != null && regexOpt != null) {
             throw new IllegalArgumentException(
-                    "[StreamPark] topic and regex cannot be defined at the same time");
+                "[StreamPark] topic and regex cannot be defined at the same time");
         } else if (topicOpt != null) {
             List<String> topicList = resolveTopics(topics, topicOpt);
             consumer = new FlinkKafkaConsumer<>(topicList, kfkDeserializer, prop);
@@ -97,14 +95,14 @@ public class KafkaSource {
         }
 
         boolean autoCommit =
-                Boolean.parseBoolean(
-                        prop.getOrDefault(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "true").toString());
+            Boolean.parseBoolean(
+                prop.getOrDefault(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "true").toString());
         if (ctx.getJavaEnv().getCheckpointConfig().isCheckpointingEnabled()) {
             consumer.setCommitOffsetsOnCheckpoints(true);
         } else if (!autoCommit) {
             throw new IllegalArgumentException(
-                    "[StreamPark] error:flink checkpoint was disable,and kafka autoCommit was false."
-                            + "you can enable checkpoint or enable kafka autoCommit...");
+                "[StreamPark] error:flink checkpoint was disable,and kafka autoCommit was false."
+                    + "you can enable checkpoint or enable kafka autoCommit...");
         }
 
         if (strategy != null) {
@@ -120,7 +118,7 @@ public class KafkaSource {
                 if (start != null && start.getPartitionOffset() != null) {
                     for (Map.Entry<Integer, Long> entry : start.getPartitionOffset().entrySet()) {
                         startOffsets.put(
-                                new KafkaTopicPartition(start.getTopic(), entry.getKey()), entry.getValue());
+                            new KafkaTopicPartition(start.getTopic(), entry.getKey()), entry.getValue());
                     }
                 }
             }
@@ -150,11 +148,11 @@ public class KafkaSource {
     }
 
     private static List<StartFrom> filterStartFrom(
-            StartFrom[] startFrom,
-            String topicOpt,
-            String regexOpt,
-            String[] topics,
-            Serializable topicParam) {
+                                                   StartFrom[] startFrom,
+                                                   String topicOpt,
+                                                   String regexOpt,
+                                                   String[] topics,
+                                                   Serializable topicParam) {
         List<StartFrom> result = new ArrayList<>();
         if (topicOpt != null) {
             List<String> topicNames;
@@ -199,17 +197,17 @@ public class KafkaSource {
     }
 
     public <T> org.apache.flink.streaming.api.datastream.DataStreamSource<KafkaRecord<T>> getDataStream(
-            String[] topics,
-            String alias,
-            KafkaDeserializationSchema<T> deserializer,
-            WatermarkStrategy<KafkaRecord<T>> strategy) {
+                                                                                                        String[] topics,
+                                                                                                        String alias,
+                                                                                                        KafkaDeserializationSchema<T> deserializer,
+                                                                                                        WatermarkStrategy<KafkaRecord<T>> strategy) {
         @SuppressWarnings("unchecked")
         KafkaDeserializationSchema<T> deser =
-                deserializer != null
-                        ? deserializer
-                        : (KafkaDeserializationSchema<T>) new KafkaStringDeserializationSchema();
+            deserializer != null
+                ? deserializer
+                : (KafkaDeserializationSchema<T>) new KafkaStringDeserializationSchema();
         FlinkKafkaConsumer<KafkaRecord<T>> consumer =
-                getSource(ctx, property, topics, alias != null ? alias : "", deser, strategy, null);
+            getSource(ctx, property, topics, alias != null ? alias : "", deser, strategy, null);
         return ctx.getJavaEnv().addSource(consumer);
     }
 
@@ -225,15 +223,15 @@ public class KafkaSource {
         @Override
         public KafkaRecord<T> deserialize(ConsumerRecord<byte[], byte[]> record) throws Exception {
             String key =
-                    record.key() == null ? null : new String(record.key(), StandardCharsets.UTF_8);
+                record.key() == null ? null : new String(record.key(), StandardCharsets.UTF_8);
             T value = deserializer.deserialize(record);
             return new KafkaRecord<>(
-                    record.topic(),
-                    record.partition(),
-                    record.timestamp(),
-                    record.offset(),
-                    key,
-                    value);
+                record.topic(),
+                record.partition(),
+                record.timestamp(),
+                record.offset(),
+                key,
+                value);
         }
 
         @Override
@@ -249,7 +247,8 @@ public class KafkaSource {
 
     /** Default string deserializer. */
     public static class KafkaStringDeserializationSchema
-            implements KafkaDeserializationSchema<String> {
+        implements
+            KafkaDeserializationSchema<String> {
 
         @Override
         public String deserialize(ConsumerRecord<byte[], byte[]> record) {
@@ -269,6 +268,7 @@ public class KafkaSource {
 
     /** Start offset configuration per topic. */
     public static class StartFrom {
+
         private final String topic;
         private final Map<Integer, Long> partitionOffset;
 
@@ -294,11 +294,11 @@ public class KafkaSource {
                 }
             }
             String topicKey =
-                    ConfigKeys.KEY_KAFKA_START_FROM
-                            + "."
-                            + ConfigKeys.KEY_KAFKA_START_FROM_OFFSET
-                            + "."
-                            + ConfigKeys.KEY_KAFKA_TOPIC;
+                ConfigKeys.KEY_KAFKA_START_FROM
+                    + "."
+                    + ConfigKeys.KEY_KAFKA_START_FROM_OFFSET
+                    + "."
+                    + ConfigKeys.KEY_KAFKA_TOPIC;
             String topicStr = startProp.get(topicKey);
             if (topicStr == null || topicStr.isEmpty()) {
                 return new StartFrom[0];
@@ -307,11 +307,11 @@ public class KafkaSource {
             List<StartFrom> result = new ArrayList<>();
             for (String topic : topicNames) {
                 String offsetKey =
-                        ConfigKeys.KEY_KAFKA_START_FROM
-                                + "."
-                                + ConfigKeys.KEY_KAFKA_START_FROM_OFFSET
-                                + "."
-                                + topic;
+                    ConfigKeys.KEY_KAFKA_START_FROM
+                        + "."
+                        + ConfigKeys.KEY_KAFKA_START_FROM_OFFSET
+                        + "."
+                        + topic;
                 String offset = startProp.get(offsetKey);
                 if (offset == null) {
                     continue;

@@ -42,7 +42,8 @@ public class HBaseSink implements Sink {
     private final String alias;
 
     public HBaseSink(
-            StreamingContext ctx, Properties property, int parallelism, String name, String uid, String alias) {
+                     StreamingContext ctx, Properties property, int parallelism, String name, String uid,
+                     String alias) {
         this.ctx = ctx;
         this.property = property != null ? property : new Properties();
         this.parallelism = parallelism;
@@ -52,12 +53,13 @@ public class HBaseSink implements Sink {
     }
 
     public static HBaseSink of(
-            StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
+                               StreamingContext ctx, Properties property, int parallelism, String name, String uid) {
         return new HBaseSink(ctx, property, parallelism, name, uid, "");
     }
 
     public <T> DataStreamSink<T> sink(
-            DataStream<T> stream, String tableName, TransformFunction<T, Iterable<Mutation>> fun) {
+                                      DataStream<T> stream, String tableName,
+                                      TransformFunction<T, Iterable<Mutation>> fun) {
         Properties prop = checkProp(stream, tableName, fun);
         HBaseSinkFunction<T> sinkFun = new HBaseSinkFunction<>(tableName, prop, fun);
         return afterSink(stream.addSink(sinkFun), parallelism, name, uid);
@@ -65,8 +67,8 @@ public class HBaseSink implements Sink {
 
     private Properties checkProp(Object stream, String tableName, Object fun) {
         Properties prop =
-                ConfigUtils.getConf(
-                        ctx.parameter.toMap(), ConfigKeys.HBASE_PREFIX, ConfigKeys.HBASE_PREFIX, alias);
+            ConfigUtils.getConf(
+                ctx.parameter.toMap(), ConfigKeys.HBASE_PREFIX, ConfigKeys.HBASE_PREFIX, alias);
         Utils.copyProperties(property, prop);
         if (stream == null) {
             throw new IllegalArgumentException("Sink Stream must not null");

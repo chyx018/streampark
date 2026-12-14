@@ -28,7 +28,7 @@ public class KafkaRecord<T> {
     private final T value;
 
     public KafkaRecord(
-            String topic, long partition, long timestamp, long offset, String key, T value) {
+                       String topic, long partition, long timestamp, long offset, String key, T value) {
         this.topic = topic;
         this.partition = partition;
         this.timestamp = timestamp;

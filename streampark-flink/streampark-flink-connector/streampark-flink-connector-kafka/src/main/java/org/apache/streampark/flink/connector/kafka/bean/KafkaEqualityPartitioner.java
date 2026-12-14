@@ -42,18 +42,18 @@ public class KafkaEqualityPartitioner<T> extends FlinkKafkaPartitioner<T> {
         LOG.info("KafkaEqualityPartitioner: parallelism {}", parallelism);
         if (parallelInstanceId < 0 || parallelInstances <= 0) {
             throw new IllegalArgumentException(
-                    "[StreamPark] KafkaEqualityPartitioner:Id of this subtask cannot be negative,"
-                            + "Number of subtasks must be larger than 0.");
+                "[StreamPark] KafkaEqualityPartitioner:Id of this subtask cannot be negative,"
+                    + "Number of subtasks must be larger than 0.");
         }
         this.parallelInstanceId = parallelInstanceId;
     }
 
     @Override
     public int partition(
-            T record, byte[] key, byte[] value, String targetTopic, int[] partitions) {
+                         T record, byte[] key, byte[] value, String targetTopic, int[] partitions) {
         if (partitions == null || partitions.length == 0) {
             throw new IllegalArgumentException(
-                    "[StreamPark] KafkaEqualityPartitioner:Partitions of the target topic is empty.");
+                "[StreamPark] KafkaEqualityPartitioner:Partitions of the target topic is empty.");
         }
         if (partitions.length == 1) {
             return 0;

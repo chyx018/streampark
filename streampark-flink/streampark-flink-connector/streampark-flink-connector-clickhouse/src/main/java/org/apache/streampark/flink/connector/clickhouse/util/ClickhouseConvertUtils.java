@@ -22,7 +22,8 @@ import java.lang.reflect.Field;
 /** ClickHouse value conversion utilities. */
 public final class ClickhouseConvertUtils {
 
-    private ClickhouseConvertUtils() {}
+    private ClickhouseConvertUtils() {
+    }
 
     public static <T> String convert(T value) {
         StringBuilder buffer = new StringBuilder("(");

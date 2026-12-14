@@ -71,7 +71,7 @@ public class Transaction implements Serializable {
     @Override
     public String toString() {
         return String.format(
-                "(transactionId:%s,size:%d,insertMode:%s,invoked:%s)",
-                transactionId, sql.size(), insertMode, invoked);
+            "(transactionId:%s,size:%d,insertMode:%s,invoked:%s)",
+            transactionId, sql.size(), insertMode, invoked);
     }
 }

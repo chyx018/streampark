@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Properties;
 
 public class ESSinkConfigOption implements Serializable {
+
     public static final String ES_SINK_PREFIX = "es.sink";
     private static final String SIGN_COMMA = ",";
     private static final String SIGN_COLON = ":";
@@ -47,7 +48,8 @@ public class ESSinkConfigOption implements Serializable {
             .classType(InetSocketAddress[].class).prefix(prefix).properties(prop)
             .handle(k -> {
                 String value = prop.getProperty(k);
-                if (value == null) return new InetSocketAddress[0];
+                if (value == null)
+                    return new InetSocketAddress[0];
                 return java.util.Arrays.stream(value.split(SIGN_COMMA)).map(x -> {
                     String[] parts = x.split(SIGN_COLON);
                     return new InetSocketAddress(parts[0], Integer.parseInt(parts[1]));

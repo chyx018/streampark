@@ -63,12 +63,6 @@
         </dependency>
     </dependencies>
 
-    <!--
-      Connector wrappers were removed upstream in #4432 (16f5fdc0d): all connector POMs
-      were deleted. The Java sources under streampark-flink-connector are fork-local
-      migration leftovers with no POM, so this profile cannot build. Kept only as a
-      marker until the module is either restored with POMs or removed. See
-      docs/DEVELOPMENT-3.0.2.md (connector decision).
     <profiles>
         <profile>
             <id>connector</id>
@@ -77,6 +71,5 @@
             </modules>
         </profile>
     </profiles>
-    -->
 
 </project>

@@ -33,11 +33,11 @@ public class InfluxEntity<T> implements Serializable {
     private final InfluxFieldFunction<T> fieldFun;
 
     public InfluxEntity(
-            String database,
-            String measurement,
-            String retentionPolicy,
-            InfluxTagFunction<T> tagFun,
-            InfluxFieldFunction<T> fieldFun) {
+                        String database,
+                        String measurement,
+                        String retentionPolicy,
+                        InfluxTagFunction<T> tagFun,
+                        InfluxFieldFunction<T> fieldFun) {
         this.database = database;
         this.measurement = measurement;
         this.retentionPolicy = retentionPolicy;

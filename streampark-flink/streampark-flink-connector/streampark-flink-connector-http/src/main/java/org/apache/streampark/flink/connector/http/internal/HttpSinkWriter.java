@@ -16,33 +16,58 @@
  */
 
 package org.apache.streampark.flink.connector.http.internal;
+
 import org.apache.streampark.common.util.ThreadUtils;
 import org.apache.streampark.flink.connector.conf.ThresholdConf;
 import org.apache.streampark.flink.connector.failover.SinkRequest;
 import org.apache.streampark.flink.connector.failover.SinkWriter;
-import org.asynchttpclient.AsyncHttpClient; import org.asynchttpclient.Dsl;
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
-import java.util.ArrayList; import java.util.List; import java.util.Map;
-import java.util.concurrent.ExecutorService; import java.util.concurrent.ThreadFactory; import java.util.concurrent.BlockingQueue; import java.util.concurrent.LinkedBlockingQueue; import java.util.concurrent.ThreadPoolExecutor; import java.util.concurrent.TimeUnit; import java.util.concurrent.Executors;
+
+import org.asynchttpclient.AsyncHttpClient;
+import org.asynchttpclient.Dsl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 public class HttpSinkWriter implements SinkWriter {
+
     private static final Logger LOG = LoggerFactory.getLogger(HttpSinkWriter.class);
-    private final ExecutorService callbackService; private final List<HttpWriterTask> tasks = new ArrayList<>();
-    private final BlockingQueue<SinkRequest> recordQueue; private final AsyncHttpClient asyncHttpClient;
+    private final ExecutorService callbackService;
+    private final List<HttpWriterTask> tasks = new ArrayList<>();
+    private final BlockingQueue<SinkRequest> recordQueue;
+    private final AsyncHttpClient asyncHttpClient;
     private final ExecutorService service;
-    public HttpSinkWriter(ThresholdConf thresholdConf, Map<String,String> header) {
+    public HttpSinkWriter(ThresholdConf thresholdConf, Map<String, String> header) {
         ThreadFactory cbFactory = ThreadUtils.threadFactory("HttpSink-writer-callback-executor");
         ThreadFactory tf = ThreadUtils.threadFactory("HttpSink-writer");
-        callbackService = new ThreadPoolExecutor(Math.max(Runtime.getRuntime().availableProcessors()/4,2), Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), cbFactory);
+        callbackService = new ThreadPoolExecutor(Math.max(Runtime.getRuntime().availableProcessors() / 4, 2),
+            Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), cbFactory);
         recordQueue = new LinkedBlockingQueue<>(thresholdConf.queueCapacity);
         asyncHttpClient = Dsl.asyncHttpClient();
         service = Executors.newFixedThreadPool(thresholdConf.numWriters, tf);
         for (int i = 0; i < thresholdConf.numWriters; i++) {
-            HttpWriterTask task = new HttpWriterTask(i, thresholdConf, asyncHttpClient, header, recordQueue, callbackService);
-            tasks.add(task); service.submit(task);
+            HttpWriterTask task =
+                new HttpWriterTask(i, thresholdConf, asyncHttpClient, header, recordQueue, callbackService);
+            tasks.add(task);
+            service.submit(task);
         }
     }
-    @Override public void write(SinkRequest request) {
-        try { recordQueue.put(request); } catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+    @Override
+    public void write(SinkRequest request) {
+        try {
+            recordQueue.put(request);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        }
     }
     @Override
     public void close() {
