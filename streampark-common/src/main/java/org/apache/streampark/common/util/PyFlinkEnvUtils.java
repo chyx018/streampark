@@ -83,13 +83,28 @@ public final class PyFlinkEnvUtils {
         commands.add(List.of(pythonExecutable, "-m", "venv", venvDirectory));
         String venvPython = venvPythonExecutable(venvDirectory);
         if (pyFlinkVersion != null && !pyFlinkVersion.trim().isEmpty()) {
-            commands.add(List.of(venvPython, "-m", "pip", "install",
-                "apache-flink==" + pyFlinkVersion.trim()));
+            commands.add(pipInstall(venvPython, "apache-flink==" + pyFlinkVersion.trim()));
         }
         if (requirementsFile != null && !requirementsFile.trim().isEmpty()) {
-            commands.add(List.of(venvPython, "-m", "pip", "install", "-r", requirementsFile.trim()));
+            commands.add(pipInstall(venvPython, "-r", requirementsFile.trim()));
         }
         return commands;
+    }
+
+    /**
+     * Build a pip install command that never waits for input and never checks the pip version, so
+     * a build can run unattended inside the console.
+     */
+    public static List<String> pipInstall(String venvPython, String... arguments) {
+        List<String> command = new ArrayList<>();
+        command.add(venvPython);
+        command.add("-m");
+        command.add("pip");
+        command.add("install");
+        command.add("--disable-pip-version-check");
+        command.add("--no-input");
+        command.addAll(List.of(arguments));
+        return command;
     }
 
     /** Resolve the interpreter created inside a virtual environment, before the directory exists. */

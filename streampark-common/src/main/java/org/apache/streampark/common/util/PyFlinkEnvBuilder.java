@@ -19,15 +19,12 @@ package org.apache.streampark.common.util;
 
 import org.apache.streampark.common.configuration.Workspace;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -101,57 +98,82 @@ public final class PyFlinkEnvBuilder {
             pythonExecutable, venv.toString(), requirementsFile, pyFlinkVersion);
 
         List<String> logs = new ArrayList<>();
+        Map<String, String> environment = PyFlinkProcessRunner.isolatedEnvironment(root);
+        PyFlinkProcessRunner.prepareEnvironment(root);
         for (List<String> command : commands) {
             if (isCancelled(handle)) {
                 return cancelled(logs);
             }
             emit(onOutput, "$ " + String.join(" ", command));
-            ProcessResult result = run(command, root, onOutput, handle);
+            PyFlinkProcessRunner.Result result =
+                PyFlinkProcessRunner.run(command, root, environment, onOutput, handle,
+                    COMMAND_TIMEOUT_MINUTES);
             logs.add("$ " + String.join(" ", command));
-            logs.add(result.output);
-            if (result.cancelled || isCancelled(handle)) {
+            logs.add(result.getOutput());
+            if (result.isCancelled() || isCancelled(handle)) {
                 return cancelled(logs);
             }
-            if (result.exitCode != 0) {
-                return new BuildResult(false, null, logs);
+            if (!result.isSuccess()) {
+                return new BuildResult(false, null, null, logs);
             }
         }
         if (isCancelled(handle)) {
             return cancelled(logs);
         }
 
+        Path lockFile = writeDependencyLock(venv, root, environment, onOutput, handle, logs);
+        if (lockFile == null) {
+            return new BuildResult(false, null, null, logs);
+        }
+
         PyFlinkPackagingUtils.createPythonArchive(root, archive);
         emit(onOutput, "PyFlink environment archive: " + archive);
         logs.add("PyFlink environment archive: " + archive);
+        logs.add("Dependency lock: " + lockFile);
         logs.add("Set python.executable and python.client.executable to "
             + PyFlinkEnvUtils.submittedPythonExecutable() + " for submitted jobs.");
-        return new BuildResult(true, archive, logs);
+        return new BuildResult(true, archive, lockFile, logs);
     }
 
     private static boolean isCancelled(BuildHandle handle) {
         return handle != null && handle.isCancelled();
     }
 
-    /**
-     * Kill the command and any children it spawned (pip may fork compilers/installers that would
-     * otherwise outlive the build). Uses the standard ProcessHandle tree, so it works on both
-     * Windows and Linux without shelling out to taskkill/pkill.
-     */
-    private static void killProcess(Process process, BuildHandle handle) {
-        if (handle != null) {
-            handle.cancel();
-        }
-        try {
-            process.descendants().forEach(child -> child.destroyForcibly());
-        } catch (Throwable ignored) {
-            // Best effort: the direct child is still terminated below.
-        }
-        process.destroyForcibly();
-    }
-
     private static BuildResult cancelled(List<String> logs) {
         logs.add("Build cancelled");
-        return new BuildResult(false, null, logs);
+        return new BuildResult(false, null, null, logs);
+    }
+
+    /**
+     * Record the exact versions installed into the virtual environment. The lock makes a rebuild
+     * reproducible and lets a restarted build detect an environment that was built from other
+     * versions.
+     */
+    private static Path writeDependencyLock(Path venv,
+                                            Path root,
+                                            Map<String, String> environment,
+                                            Consumer<String> onOutput,
+                                            BuildHandle handle,
+                                            List<String> logs) throws IOException, InterruptedException {
+        String venvPython = PyFlinkEnvUtils.venvPythonExecutable(venv.toString());
+        List<String> command = List.of(venvPython, "-m", "pip", "freeze", "--all");
+        emit(onOutput, "$ " + String.join(" ", command));
+        PyFlinkProcessRunner.Result result =
+            PyFlinkProcessRunner.run(command, root, environment, onOutput, handle,
+                COMMAND_TIMEOUT_MINUTES);
+        logs.add("$ " + String.join(" ", command));
+        logs.add(result.getOutput());
+        if (!result.isSuccess()) {
+            return null;
+        }
+        try {
+            Path lockFile = VenvDependencyLock.write(root, result.getOutput());
+            emit(onOutput, "Dependency lock: " + lockFile);
+            return lockFile;
+        } catch (IOException e) {
+            emit(onOutput, "Failed to write dependency lock: " + e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -179,74 +201,6 @@ public final class PyFlinkEnvBuilder {
         }
     }
 
-    private static ProcessResult run(
-                                     List<String> command,
-                                     Path workingDirectory,
-                                     Consumer<String> onOutput,
-                                     BuildHandle handle) throws IOException, InterruptedException {
-        ProcessBuilder builder = new ProcessBuilder(command);
-        builder.directory(workingDirectory.toFile());
-        builder.redirectErrorStream(true);
-        Process process = builder.start();
-        if (handle != null) {
-            handle.attach(process);
-        }
-        StringBuilder output = new StringBuilder();
-        Thread pump = new Thread(() -> drain(process, output, onOutput), "pyflink-env-builder-output");
-        pump.setDaemon(true);
-        pump.start();
-        long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(COMMAND_TIMEOUT_MINUTES);
-        boolean finished = false;
-        boolean cancelled = false;
-        boolean timedOut = false;
-        try {
-            while (!finished) {
-                finished = process.waitFor(500, TimeUnit.MILLISECONDS);
-                if (isCancelled(handle)) {
-                    cancelled = true;
-                    killProcess(process, handle);
-                    break;
-                }
-                if (System.nanoTime() > deadline) {
-                    timedOut = true;
-                    killProcess(process, handle);
-                    break;
-                }
-            }
-        } finally {
-            if (handle != null) {
-                handle.detach();
-            }
-        }
-        if (cancelled) {
-            pump.join(TimeUnit.SECONDS.toMillis(10));
-            return new ProcessResult(-2, output + "\nBuild cancelled", true);
-        }
-        if (timedOut) {
-            pump.join(TimeUnit.SECONDS.toMillis(10));
-            String message = output + "\nCommand timed out after " + COMMAND_TIMEOUT_MINUTES + " minutes";
-            return new ProcessResult(-1, message, false);
-        }
-        pump.join(TimeUnit.SECONDS.toMillis(30));
-        return new ProcessResult(process.exitValue(), output.toString(), false);
-    }
-
-    private static void drain(Process process, StringBuilder output, Consumer<String> onOutput) {
-        try (
-            BufferedReader reader =
-                new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                synchronized (output) {
-                    output.append(line).append('\n');
-                }
-                emit(onOutput, line);
-            }
-        } catch (IOException e) {
-            emit(onOutput, "Failed to read process output: " + e.getMessage());
-        }
-    }
-
     /** Cooperative cancellation handle for a running build. */
     public static final class BuildHandle {
 
@@ -265,12 +219,7 @@ public final class PyFlinkEnvBuilder {
 
         /** Terminate a process together with every descendant it spawned. */
         private static void destroyTree(Process process) {
-            try {
-                process.descendants().forEach(child -> child.destroyForcibly());
-            } catch (Throwable ignored) {
-                // Best effort: always terminate the direct child below.
-            }
-            process.destroyForcibly();
+            PyFlinkProcessRunner.kill(process);
         }
 
         public boolean isCancelled() {
@@ -294,12 +243,19 @@ public final class PyFlinkEnvBuilder {
 
         private final boolean success;
         private final Path archive;
+        private final Path lockFile;
         private final List<String> logs;
 
-        BuildResult(boolean success, Path archive, List<String> logs) {
+        BuildResult(boolean success, Path archive, Path lockFile, List<String> logs) {
             this.success = success;
             this.archive = archive;
+            this.lockFile = lockFile;
             this.logs = List.copyOf(logs);
+        }
+
+        /** The dependency lock of the built environment, null when the build failed. */
+        public Path getLockFile() {
+            return lockFile;
         }
 
         public boolean isSuccess() {
@@ -312,19 +268,6 @@ public final class PyFlinkEnvBuilder {
 
         public List<String> getLogs() {
             return logs;
-        }
-    }
-
-    private static final class ProcessResult {
-
-        private final int exitCode;
-        private final String output;
-        private final boolean cancelled;
-
-        ProcessResult(int exitCode, String output, boolean cancelled) {
-            this.exitCode = exitCode;
-            this.output = output;
-            this.cancelled = cancelled;
         }
     }
 }

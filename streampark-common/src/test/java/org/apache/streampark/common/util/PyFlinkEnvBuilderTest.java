@@ -25,7 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class PyFlinkEnvBuilderTest {
 
@@ -34,16 +34,60 @@ class PyFlinkEnvBuilderTest {
 
     @Test
     void shouldBuildVenvWhenPythonHomeIsProvided() throws Exception {
-        String pythonHome = System.getProperty("pyflink.test.python.home", "");
-        Assumptions.assumeTrue(
-            !pythonHome.isBlank() && Files.isDirectory(Paths.get(pythonHome)),
-            "set -Dpyflink.test.python.home to run the real venv smoke test");
+        String pythonHome = pythonHome();
+        Assumptions.assumeTrue(!pythonHome.isBlank(), "set -Dpyflink.test.python.home to run the smoke test");
 
         Path archive = tempDir.resolve("venv.zip");
         PyFlinkEnvBuilder.BuildResult result =
             PyFlinkEnvBuilder.build(pythonHome, "", "", tempDir.resolve("build"), archive);
 
-        assertTrue(result.isSuccess(), () -> String.join("\n", result.getLogs()));
-        assertTrue(Files.isRegularFile(archive));
+        assertThat(result.isSuccess()).as(String.join("\n", result.getLogs())).isTrue();
+        assertThat(Files.isRegularFile(archive)).isTrue();
+        assertThat(result.getLockFile()).isNotNull();
+        assertThat(Files.isRegularFile(result.getLockFile())).isTrue();
+        assertThat(VenvDependencyLock.read(result.getLockFile())).isNotEmpty();
+    }
+
+    @Test
+    void shouldNotPublishArchiveWhenBuildIsCancelled() throws Exception {
+        String pythonHome = pythonHome();
+        Assumptions.assumeTrue(!pythonHome.isBlank(), "set -Dpyflink.test.python.home to run the smoke test");
+
+        Path archive = tempDir.resolve("venv.zip");
+        PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
+        handle.cancel();
+
+        PyFlinkEnvBuilder.BuildResult result = PyFlinkEnvBuilder.build(
+            pythonHome, "", "", tempDir.resolve("build"), archive, null, handle);
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.getArchive()).isNull();
+        assertThat(Files.exists(archive)).isFalse();
+    }
+
+    @Test
+    void shouldRebuildAfterCancelledBuild() throws Exception {
+        String pythonHome = pythonHome();
+        Assumptions.assumeTrue(!pythonHome.isBlank(), "set -Dpyflink.test.python.home to run the smoke test");
+
+        Path buildRoot = tempDir.resolve("build");
+        Path archive = tempDir.resolve("venv.zip");
+        PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
+        handle.cancel();
+        PyFlinkEnvBuilder.build(pythonHome, "", "", buildRoot, archive, null, handle);
+
+        PyFlinkEnvBuilder.BuildResult restarted =
+            PyFlinkEnvBuilder.build(pythonHome, "", "", buildRoot, archive);
+
+        assertThat(restarted.isSuccess()).as(String.join("\n", restarted.getLogs())).isTrue();
+        assertThat(Files.isRegularFile(archive)).isTrue();
+    }
+
+    private static String pythonHome() {
+        String configured = System.getProperty("pyflink.test.python.home", "");
+        if (!configured.isBlank() && Files.isDirectory(Paths.get(configured))) {
+            return configured;
+        }
+        return "";
     }
 }

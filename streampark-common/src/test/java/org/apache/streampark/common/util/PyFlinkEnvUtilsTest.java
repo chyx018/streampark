@@ -45,8 +45,12 @@ class PyFlinkEnvUtilsTest {
         assertEquals(3, commands.size());
         assertEquals("python3 -m venv /tmp/venv", commands.get(0));
         String venvPython = PyFlinkEnvUtils.venvPythonExecutable("/tmp/venv");
-        assertEquals(venvPython + " -m pip install apache-flink==1.20.1", commands.get(1));
-        assertEquals(venvPython + " -m pip install -r /tmp/requirements.txt", commands.get(2));
+        assertEquals(venvPython
+            + " -m pip install --disable-pip-version-check --no-input apache-flink==1.20.1",
+            commands.get(1));
+        assertEquals(venvPython
+            + " -m pip install --disable-pip-version-check --no-input -r /tmp/requirements.txt",
+            commands.get(2));
     }
 
     @Test
@@ -56,11 +60,11 @@ class PyFlinkEnvUtilsTest {
         assertEquals(List.of("python3", "-m", "venv", "C:\\tmp my venv"), commands.get(0));
         assertEquals(
             List.of(PyFlinkEnvUtils.venvPythonExecutable("C:\\tmp my venv"), "-m", "pip", "install",
-                "apache-flink==1.20.1"),
+                "--disable-pip-version-check", "--no-input", "apache-flink==1.20.1"),
             commands.get(1));
         assertEquals(
-            List.of(PyFlinkEnvUtils.venvPythonExecutable("C:\\tmp my venv"), "-m", "pip", "install", "-r",
-                "C:\\tmp my reqs.txt"),
+            List.of(PyFlinkEnvUtils.venvPythonExecutable("C:\\tmp my venv"), "-m", "pip", "install",
+                "--disable-pip-version-check", "--no-input", "-r", "C:\\tmp my reqs.txt"),
             commands.get(2));
     }
 
