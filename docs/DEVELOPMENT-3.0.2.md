@@ -8,7 +8,7 @@
 |P0-01|PyFlink 发布时保留旧包直到切换；注入上传、切换失败，旧包可用；支持历史版本回滚|已完成（本地验证；真实 HDFS 待验）|
 |P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|已完成（代码+定向回归）|
 |P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
-|P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|阻塞：随 connector sink 模块编译阻塞（见 12-15）|
+|P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|已下线：上游 #4432 已删除全部 connector 模块，本 fork 跟随上游删除孤儿 connector 源码（用户决策 2026-12-15 路线 A），该能力在 3.0.x 不再存在|
 |P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG17/18 待测|
 |P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|pgJDBC 42.7.14、MySQL 8.4.0 已升级+真实连接验证；其余待办|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|构建验证已完成（JDK17/JDK21 全绿、Spark 4/2.13 分离构建通过、发行包含 1.18~2.3 全部 shim）；引擎侧作业提交/停止/恢复未验|
@@ -114,3 +114,11 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
   - P2-03 指标在真机日志可见：`Console metrics: {db.pool.active=0, db.pool.idle=10, db.pool.total=10, db.pool.waiting=0}`。
 - **缺陷修复（启动横幅）**：`StartedUpRunner` 把版本号写死为 `3.0.0`，端口取的是系统属性 `server.port`（与 `conf/config.yaml` 的实际端口不一致，3.0.2 发行包启动时仍打印 3.0.0 和默认端口 10000）。改为版本取 jar manifest 的 `Implementation-Version`（shell 脚本 `bin/streampark.sh` 从 `streampark-console-service-*.jar` 文件名推导），端口优先从 Spring Environment 读取 `server.port`，系统属性只作兜底；新增 `StartedUpRunnerTest` 5 项。
 - **打包注意**：`-Pwebapp` 会把前端 `dist` 复制进 `streampark-console/streampark-console-service/src/main/resources/static`（该目录被 .gitignore 覆盖，但 apache-rat 会扫描），出包后需 `mvn -pl streampark-console/streampark-console-service clean` 再做常规构建，否则 RAT 报「Too many files with unapproved license」。
+
+## 2026-12-14（第四轮：按用户决策删除孤儿 connector 模块）
+
+- **用户决策**：P1-01 的 connector 路线选 **A（跟随上游删除孤儿连接器源码）**；P1-03 的依赖升级范围选 **B（升级非鉴权类依赖并重跑全量构建）**。
+- **P1-01 下线**：删除 `streampark-flink/streampark-flink-connector` 整棵孤儿源码树（12 个模块、105 个受版本控制的文件，含 base/http/clickhouse/doris/hbase/elasticsearch/influx/jdbc/kafka/mongo/redis），移除 `streampark-flink/pom.xml` 中指向该目录的 `connector` profile，并清理根 POM 中只服务于这些模块的属性 `flink.connector.version`、`flink.elasticserch.connector.version`。
+  - 这些模块在 fork 里是 Scala→Java 迁移生成的孤儿代码：`connector-base` 能单独编译，但 14 个 sink/source 类 import 了上游已从 reactor 移除的 `streampark-flink-core` 的 `StreamingContext`，默认构建不含它们，永远不参与编译与出包。
+  - 后果：HTTP Connector 的 2xx 成功码语义随模块一并下线，3.0.x 不再提供该能力；需要时必须重新引入 connector 模块（等价于重做 V2 API 迁移），不能只改一行判定。
+- **验证**：删除后默认 reactor 仍为 33 个模块，JDK 17 + Maven 3.8.4 的 `mvn -Pshaded install`（测试、Spotless、Checkstyle、RAT 全开）BUILD SUCCESS，console 123 项用例 0 失败（5 跳过）。
