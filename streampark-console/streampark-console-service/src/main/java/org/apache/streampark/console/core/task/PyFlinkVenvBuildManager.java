@@ -23,7 +23,10 @@ import org.apache.streampark.common.util.AssertUtils;
 import org.apache.streampark.common.util.HdfsUtils;
 import org.apache.streampark.common.util.PyFlinkEnvBuilder;
 import org.apache.streampark.common.util.PyFlinkEnvUtils;
+import org.apache.streampark.common.util.VenvArchivePublisher;
 import org.apache.streampark.common.util.VenvArchiveVersions;
+import org.apache.streampark.common.util.VenvDependencyLock;
+import org.apache.streampark.console.core.metrics.ConsoleMetrics;
 import org.apache.streampark.console.core.request.flink.PyFlinkBuildRequest;
 
 import lombok.Getter;
@@ -85,6 +88,7 @@ public class PyFlinkVenvBuildManager {
         // can never see a null handle and silently return false while the build keeps running.
         PyFlinkEnvBuilder.BuildHandle handle = new PyFlinkEnvBuilder.BuildHandle();
         activeHandle.set(handle);
+        registerRunningGauge();
         latest.set(status);
         try {
             executor.execute(() -> doBuild(status, request, handle));
@@ -113,8 +117,17 @@ public class PyFlinkVenvBuildManager {
         return latest.get();
     }
 
+    /** Expose the state of the build queue, a single build runs at a time. */
+    private void registerRunningGauge() {
+        ConsoleMetrics.registerGauge(ConsoleMetrics.VENV_BUILD_RUNNING, () -> {
+            BuildStatus status = latest.get();
+            return status != null && status.isRunning() ? 1L : 0L;
+        });
+    }
+
     private void doBuild(BuildStatus status, PyFlinkBuildRequest request,
                          PyFlinkEnvBuilder.BuildHandle handle) {
+        long started = System.nanoTime();
         try {
             PyFlinkEnvBuilder.BuildResult result = PyFlinkEnvBuilder.build(
                 request.getPythonHome(),
@@ -134,14 +147,20 @@ public class PyFlinkVenvBuildManager {
                 return;
             }
             status.archive(result.getArchive().toString());
-            publish(status, result.getArchive());
+            if (result.getLockFile() != null) {
+                status.lock(result.getLockFile().toString());
+            }
+            publish(status, result.getArchive(), result.getLockFile());
             status.complete(true);
         } catch (Throwable t) {
             // Never leave a status RUNNING: the console would poll a dead build forever.
             log.warn("PyFlink venv build {} failed", status.getId(), t);
             status.append("Build failed: " + t);
             status.complete(false);
+            ConsoleMetrics.increment(ConsoleMetrics.VENV_BUILD_FAILURE);
         } finally {
+            ConsoleMetrics.recordLatency(ConsoleMetrics.VENV_BUILD_LATENCY,
+                (System.nanoTime() - started) / 1_000_000L);
             // Only clear our own handle; a queued rebuild may have replaced it already.
             activeHandle.compareAndSet(handle, null);
             status.closeLogFile();
@@ -153,7 +172,7 @@ public class PyFlinkVenvBuildManager {
      * reported on the status instead of failing the build, because the local archive still serves
      * deployments that share the console file system.
      */
-    private void publish(BuildStatus status, Path localArchive) {
+    private void publish(BuildStatus status, Path localArchive, Path lockFile) {
         String remote = Workspace.REMOTE.pythonVenv;
         status.beginPublish();
         status.append("Publishing archive to " + remote);
@@ -166,20 +185,9 @@ public class PyFlinkVenvBuildManager {
                 Path target = Paths.get(URI.create(remote));
                 Files.createDirectories(target.getParent());
                 snapshotLocalPrevious(target, status.getId());
-                Path temp = Files.createTempFile(target.getParent(), "venv-", ".zip.tmp");
-                try {
-                    Files.copy(localArchive, temp, StandardCopyOption.REPLACE_EXISTING);
-                    try {
-                        Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE,
-                            StandardCopyOption.REPLACE_EXISTING);
-                    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                        log.debug("ATOMIC_MOVE unsupported for {}, falling back to replace", target, e);
-                        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                    }
-                } finally {
-                    Files.deleteIfExists(temp);
-                }
-                pruneLocalHistory(target.getParent());
+                VenvArchivePublisher.publishLocal(target, localArchive, status.getId());
+                publishLocalLock(target, lockFile);
+                VenvArchivePublisher.pruneLocal(target.getParent(), VenvArchiveVersions.DEFAULT_KEEP);
             } else {
                 FsOperator hdfs = FsOperator.hdfs();
                 hdfs.mkdirsIfNotExists(Workspace.REMOTE.python);
@@ -198,6 +206,7 @@ public class PyFlinkVenvBuildManager {
                     }
                     throw failure;
                 }
+                publishHdfsLock(hdfs, lockFile);
                 pruneHdfsHistory(hdfs);
             }
             status.published(remote);
@@ -238,19 +247,36 @@ public class PyFlinkVenvBuildManager {
 
     /** Remove local history beyond the retention limit; never touch the live archive. */
     private void pruneLocalHistory(Path directory) {
-        try (java.util.stream.Stream<Path> paths = Files.list(directory)) {
-            List<String> names = new ArrayList<>();
-            paths.filter(Files::isRegularFile)
-                .forEach(path -> names.add(path.getFileName().toString()));
-            for (String name : VenvArchiveVersions.expired(names, VenvArchiveVersions.DEFAULT_KEEP)) {
-                try {
-                    Files.deleteIfExists(directory.resolve(name));
-                } catch (Exception e) {
-                    log.warn("Failed to delete old local venv archive {}", name, e);
-                }
-            }
+        try {
+            VenvArchivePublisher.pruneLocal(directory, VenvArchiveVersions.DEFAULT_KEEP);
         } catch (Exception e) {
             log.warn("Failed to prune local venv history in {}", directory, e);
+        }
+    }
+
+    /** Publish the dependency lock next to the local archive so a rebuild can be reproduced. */
+    private void publishLocalLock(Path target, Path lockFile) {
+        if (lockFile == null || !Files.isRegularFile(lockFile)) {
+            return;
+        }
+        try {
+            Path published = target.resolveSibling(VenvDependencyLock.LOCK_FILE_NAME);
+            Files.copy(lockFile, published, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            log.warn("Failed to publish the local venv dependency lock", e);
+        }
+    }
+
+    /** Publish the dependency lock next to the HDFS archive so a rebuild can be reproduced. */
+    private void publishHdfsLock(FsOperator hdfs, Path lockFile) {
+        if (lockFile == null || !Files.isRegularFile(lockFile)) {
+            return;
+        }
+        try {
+            hdfs.upload(lockFile.toString(),
+                Workspace.REMOTE.python + "/" + VenvDependencyLock.LOCK_FILE_NAME, false, true);
+        } catch (Exception e) {
+            log.warn("Failed to publish the HDFS venv dependency lock", e);
         }
     }
 
@@ -416,6 +442,9 @@ public class PyFlinkVenvBuildManager {
 
         private volatile String archive;
 
+        /** The dependency lock of the built environment. */
+        private volatile String dependencyLock;
+
         private volatile PublishState publishState = PublishState.NOT_STARTED;
 
         private volatile String remoteArchive;
@@ -492,6 +521,10 @@ public class PyFlinkVenvBuildManager {
 
         void archive(String localArchive) {
             archive = localArchive;
+        }
+
+        void lock(String lockFile) {
+            dependencyLock = lockFile;
         }
 
         void beginPublish() {

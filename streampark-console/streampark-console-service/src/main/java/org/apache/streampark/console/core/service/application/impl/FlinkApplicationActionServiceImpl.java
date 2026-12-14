@@ -56,6 +56,7 @@ import org.apache.streampark.console.core.enums.OperationEnum;
 import org.apache.streampark.console.core.enums.OptionStateEnum;
 import org.apache.streampark.console.core.enums.ReleaseStateEnum;
 import org.apache.streampark.console.core.mapper.FlinkApplicationMapper;
+import org.apache.streampark.console.core.metrics.ConsoleMetrics;
 import org.apache.streampark.console.core.service.FlinkClusterService;
 import org.apache.streampark.console.core.service.FlinkEnvService;
 import org.apache.streampark.console.core.service.FlinkSqlService;
@@ -386,6 +387,23 @@ public class FlinkApplicationActionServiceImpl
 
     @Override
     public void start(FlinkApplication appParam, boolean auto) throws Exception {
+        long started = System.nanoTime();
+        try {
+            doStart(appParam, auto);
+            ConsoleMetrics.increment(ConsoleMetrics.SUBMIT_SUCCESS);
+        } catch (Exception e) {
+            ConsoleMetrics.increment(ConsoleMetrics.SUBMIT_FAILURE);
+            throw e;
+        } catch (Error e) {
+            ConsoleMetrics.increment(ConsoleMetrics.SUBMIT_FAILURE);
+            throw e;
+        } finally {
+            ConsoleMetrics.recordLatency(ConsoleMetrics.SUBMIT_LATENCY,
+                (System.nanoTime() - started) / 1_000_000L);
+        }
+    }
+
+    private void doStart(FlinkApplication appParam, boolean auto) throws Exception {
         // 1) check application
         final FlinkApplication application = getById(appParam.getId());
         AssertUtils.notNull(application);
