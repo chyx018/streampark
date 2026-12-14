@@ -130,3 +130,16 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - **真机冒烟**（新包 + MySQL 8.4.13）：控制台启动成功，横幅打印 `Version: 3.0.2-SNAPSHOT`、`Local: http://localhost:10002`；HikariCP 4.0.3 连接池正常（指标 `db.pool.total=10`）；首页 200，`POST /passport/signin` 签发 token，带 token 的 `POST /user/list` 返回用户数据。
 - **出包坑位（重要）**：装配目录 `streampark-console-service/target/apache-streampark-3.0.2-SNAPSHOT-bin` 不会被自动清空，不带 `clean` 重新出包时上一版的依赖 jar 会残留在 `lib/` 并被打进发行包，出现同包多版本（本次实测到 guava 30 与 33、HikariCP 3 与 4 同时存在）。**出包必须带 `clean`**，出包后核对 `lib/` 每个依赖只有一个版本。
 - **验证**：删除后默认 reactor 仍为 33 个模块，JDK 17 + Maven 3.8.4 的 `mvn -Pshaded install`（测试、Spotless、Checkstyle、RAT 全开）BUILD SUCCESS，console 123 项用例 0 失败（5 跳过）。
+
+## 2026-12-14（第六轮：出包启动缺陷修复 + P1-04 作业链路验证）
+
+- **发现真实出包缺陷（启动失败）**：用 3.0.2 发行包在 Docker + JDK17 起控制台时启动崩溃——`GsonBuilder.setLenient()` 不存在。根因：`streampark-spark-sqlclient` / `streampark-flink-sqlclient` 的 shade 配置 `includes=*:*` 只排除了 slf4j/log4j/jsr305，把 Spark 传递依赖的旧版 Gson（159 类）也打进了 sqlclient jar；该 jar 被复制到控制台 `lib/` 后，classpath 顺序下旧 Gson 遮蔽了 `gson-2.9.1.jar`，Spring Boot 2.7.11 的 `GsonAutoConfiguration` 调用 `setLenient()` 失败。
+  - 修复：两个 sqlclient pom 的 shade `artifactSet.excludes` 增加 `com.google.code.gson:gson`。重包后 jar 内 Gson 类归零（159→0）；用修复后的 jar 替换 lib 中对应包，控制台 10002 端口 `Started StreamParkConsoleBootstrap in 8.3s`，登录 API 正常签发 token。
+  - 曾尝试一并排除 Jackson 以修 savepoint 的 `SerializedThrowable` 类转换问题，但实测无效（根因是 ChildFirstClassLoader 隔离 + Flink 容器网络，非 Jackson 遮蔽）且会破坏 sqlclient 独立 CLI，已撤销；最终改动只保留 Gson 排除。
+- **P1-04 引擎侧作业提交/停止/恢复验证**（Remote 模式，Kiri Flink 2.2.1，控制台 3.0.2 + PG `streampark` 库）：
+  - 提交：创建 Flink SQL 应用（datagen→print），create→build→start 全成功，Flink `/jobs` 出现新作业并 RUNNING，应用 state=5。
+  - 停止：`/flink/app/cancel` 后作业 CANCELED，应用 state=9。
+  - 恢复：再次 start 成功提交新作业并 RUNNING，state=5。基本「提交→停止→恢复」链路通过。
+  - savepoint 停止：Remote 模式默认无 `state.savepoints.dir`，需在 cancel 请求显式传 `savepointPath`。传 `hdfs://localhost:9000/streampark/savepoint` 后 Flink JM 容器无法访问宿主机 9000（容器网络），报 `Failed to create savepoint directory`；且解析远端失败响应时触发 `SerializedThrowable` 的 app/ChildFirstClassLoader 双加载类转换错误（次生问题）。Flink REST 直接触发 savepoint 同样因容器网络失败。savepoint 恢复待在容器网络打通（Flink JM 能访问 HDFS）后复验；非 3.0.2 代码缺陷。
+  - 过程中 build pipeline 出现非致命 `NoClassDefFoundError: HttpUriRequest`（已下线 connector 的残留引用），不影响 shading 成功与作业提交，属 P1-01 路线 A 的已知副作用。
+- **验证环境**：控制台容器 `sp302-console`（3.0.2 发行包，host 网络，10002，挂载 `/root/streampark-302`、`sp-workspace-302`、`hadoop-conf`、`flink-2.2.1`）；复用 PG `streampark` 库已注册的 Flink 环境 id=10000、集群 id=10000。验证作业已 cancel，Flink `/jobs` 均无 RUNNING。

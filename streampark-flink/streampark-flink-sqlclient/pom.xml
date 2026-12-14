@@ -94,6 +94,9 @@
                             <exclude>org.slf4j:*</exclude>
                             <exclude>log4j:*</exclude>
                             <exclude>org.yaml:snakeyaml</exclude>
+                            <!-- Same rationale as spark-sqlclient: do not embed a Gson copy that
+                                 could shadow the console's managed gson on the classpath. -->
+                            <exclude>com.google.code.gson:gson</exclude>
                         </excludes>
                     </artifactSet>
                     <filters>
