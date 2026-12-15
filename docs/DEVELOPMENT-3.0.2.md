@@ -230,3 +230,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### Kiri PG 镜像备用来源复验
 - PG 17：Google 镜像缓存及 ECR Public 均未获取镜像，未挂卷。
 - PG 18：Google 镜像缓存及 ECR Public 均未获取镜像，未挂卷。
+
+### 2026-12-15 登录与 Flink 2.2.1 专项复验
+- Flink 2.2.1 原生：上轮异常 Caused by: java.lang.UnsupportedOperationException: Not supported yet.；未通过 java.util.concurrent.CompletionException: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint Coordinator is suspending. 	at java.base/java.util.concurrent.Completa；本轮测试作业均已终止
+- 正式 Console 隔离库：表单 /passport/signin HTTP 500，未确认登录；异常类型 org.apache.streampark.console.base.exception.ApiAlertException:
