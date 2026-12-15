@@ -165,3 +165,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### Kiri 双进程验证（2026-12-15）
 - MySQL 8.4.13、PostgreSQL 19 独立会话 SQL 验证通过。PostgreSQL 隔离库上两套 Spring Boot 测试入口调用 ProjectServiceImpl.build，限额 1：HTTP 202/409，仅一个 BUILDING。终止占位进程，重试 409；将测试心跳回拨 6 分钟后重试 202，所有者已变更。
 - JDK 17 初次因 Hadoop 反射初始化失败（500），测试 JVM 开放 java.base 下 jdk.internal.loader、java.net、java.lang 后通过。模拟项目读取和任务排队，未覆盖正式控制器、鉴权、完整打包、自然超时和共享目录。
+
+### Kiri 自然超时回归（2026-12-15）
+- 正式入口加 app.home 后仍未完成验收，需继续排查。
+- 服务探针：心跳更新=True，终止持有进程后立即重试 409，自然等待 310 秒后重试 202，所有者变化=True。数据库记录年龄及会话时区 -28482.725005|Etc/UTC。未回拨时间。
