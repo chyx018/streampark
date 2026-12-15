@@ -272,3 +272,12 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Linux 发行包 HTTP 尚未验证通过，需继续检查工作目录和启动日志。 客户端定向 17 项、Console 定向 14 项无失败或错误；Console 外层等待超时，Maven 日志 BUILD SUCCESS，已解包。非全量回归，未覆盖 Console 到 YARN、HA 和 Kerberos。
 
 - 复验：启动脚本要求预建应用目录之外的工作区。Flink CLI 按应用 ID 停止，RM 代理读取作业。application_1797348585955_0003 RUNNING；SUCCEEDED hdfs://namenode:9000/tmp/sp302-9cf4e3ed/savepoint-80fda3-5e0a6f4fa243；application_1797348585955_0004 RUNNING；恢复元数据与路径匹配；Linux 原发行脚本启动后登录类型接口通过（隔离 H2）。原生 YARN 与 Console 集成分开验收。
+
+### 3.0.2 源码封版（2026-12-15）
+
+- 冻结标签 `3.0.2-freeze-20261215`，封版前提交 `521951fa7020557b4fb582fb9e252b30b147f9be`。冻结现有 fork 代码，不更名 SNAPSHOT，不发布正式二进制。后续修复使用新提交，不移动该标签。
+- 发行包：apache-streampark-3.0.2-SNAPSHOT-bin.tar.gz，551677188 字节，SHA-256 `a4488f3c2b4e544be2780f560e7fba8d0b01c745271b596b64bb93b1ef5a3bd1`。归档内 index.html 数 0，FlinkConfigurationBuilder 字节码与本次客户端构建一致：False。
+- 前端：本次复核未通过：RuntimeError
+- 回归：复核 7 组 Surefire 报告，31 项定向测试通过，无失败、错误或跳过。
+- YARN：YARN 原应用及恢复后清理状态：['SUCCEEDED', 'KILLED']
+- 适用范围：Console Remote 两版恢复已验；Linux Console 为 H2 启动验证，Linux YARN 为 Flink 2.2.1 CLI 验证。未覆盖 Linux 外置数据库与 Console 直接提交 YARN 的完整链路、HA、Kerberos、全量矩阵。生产投用前须按目标环境补验。
