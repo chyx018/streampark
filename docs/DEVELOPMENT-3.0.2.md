@@ -221,3 +221,8 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Flink 2.2.1 原生：stop Caused by: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint Coordinator is suspending.；savepoints Caused by: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint triggering task Source: Events Generator Source (1/1) of job d1c60a29d6c28aa84c8ebd2b289b8518 is not being executed at th；本轮无残留测试作业
 - Console：隔离初始库登录 /passport/signin HTTP 500，未取得令牌；未完成正式项目构建及 Console 提交恢复，不以列表查询替代
 - YARN：hdfs-namenode 有客户端，但 18 秒内未取得节点清单；Kiri 运行中的 RM 候选数 0，应用提交未验收。
+
+### Kiri PostgreSQL 17 / 18 专项复验
+- 使用独立容器与数据卷，不暴露主机端口。仅记录数据库层实测，不替代登录及作业恢复。
+- PostgreSQL 17：阻塞：couldn't reach Docker Hub: check the network, or set a proxy in Settings → Network (network error: timeout: connect)
+- PostgreSQL 18：阻塞：couldn't reach Docker Hub: check the network, or set a proxy in Settings → Network (network error: timeout: connect)
