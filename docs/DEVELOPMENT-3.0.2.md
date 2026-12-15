@@ -249,3 +249,12 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 修复：部署及关联应用通知完成后才标记成功并释放租约。目录创建和 JAR 移动改用 Files.createDirectories、Files.move(REPLACE_EXISTING)，检查 tar 退出码，出错交给原失败回调。该修复不保证跨节点文件写入隔离或多文件部署原子回滚。
 - 正式 Bootstrap + Kiri PostgreSQL 19 隔离库，JDK 17、Maven 3.6.3 离线模式。登录并经 `/project/create`、`/project/list` 获取项目 10000，连续更新同一仓库并请求 `/project/build`、`/project/build_log`，同步查询 t_flink_project.build_state 与该项目租约数。四轮均观察到 BUILDING/1：无产物 → FAILED/0；正常 Java 源码 → SUCCESSFUL/0；Java 编译错误 → FAILED/0；修复重试 → SUCCESSFUL/0。两次成功均检查 `dist/10000/sample-1/sample-1.jar` 中 BuildSample.class 的版本标记，确认 first 被 fixed 替换。测试进程、临时库和角色已清理。
 - ProjectAdmissionTest 5 项、BuildReuseTest 1 项全通过。未单独注入 tar 解压失败；下一阶段为 Console 双版本 Flink 提交、保存点和恢复。
+
+### 2026-12-15 Console Remote 双版本端到端通过
+
+- 正式 Bootstrap、JDK 17、Kiri PostgreSQL 19 隔离库。分别从 flink120-jm（8084）与 flink-jobmanager（8083）复制匹配的 bin、conf、lib 和 StateMachineExample.jar。经 `/flink/env/create`、`/flink/cluster/create` 注册，`/resource/upload` 后用 `/resource/add` 登记团队 APP 资源，再 `/flink/app/create`。按唯一作业名及团队定位，核对 deploy_mode=1、version_id 和 flink_cluster_id；不可用 MAX(id)，预置应用 100000 曾误触 HDFS 目录上传并报 Windows NativeIO.access0，非本轮 Remote 作业问题，HDFS 目录上传兼容性仍需单独核验。
+- 修复：两版 `/flink/app/start` 均曾返回 200 但无 Job ID，t_app_log 显示 PackagedProgramUtils.resolveURI 解析 Windows 盘符和反斜杠时抛 URISyntaxException。FlinkConfigurationBuilder 改为直接对本地 File 调用 toURI()。client-core 离线 package 退出码 0，FlinkConfigurationBuilderTest 3 项通过；构建末尾有 Eclipse 后台保存任务关闭报错，复验已加载新 JAR。
+- `/flink/pipe/build` 强制构建，均为 pipe_status=3。启动后通过 Console 记录的 Job ID 核对 Flink 全部顶点 RUNNING；`/flink/app/cancel` 设置 restoreOrTriggerSavepoint=true、drain=false。仅选择对应应用及本轮目录下的 savepoint，排除普通 checkpoint 占位值。先确认 Flink FINISHED 及 Console state=10、option_state=0，再携带指定路径和 allowNonRestored=false 重新启动；过早重启曾被防重复启动检查拒绝，未修改该检查。
+- 1.20.1：cc3278ebc06228174410ca5643bedc11 → 31f7100074abfa0b3755780abfb82c0e，`file:/tmp/sp_sign_86d16d92638084/savepoint-cc3278-61c6f27006f7`，仅验证当前集群本地路径，不代表跨节点存储可用。
+- 2.2.1：712447f9b5503da0c8cdc288b592318a → 5315f40cce58db9c002ea9e08de0fd91，nativeFormat=true，`hdfs://namenode:9000/tmp/sp_sign_86d16d92638083/savepoint-712447-9200fd2cdb09`。
+- 两版新作业全部顶点 RUNNING，latest.restored.is_savepoint=true，external_path 与指定路径完全一致。恢复后经 Console 取消并确认 CANCELED，隔离库、角色和 Console 进程已清理。未覆盖非强制构建复用、失效重建及 YARN。

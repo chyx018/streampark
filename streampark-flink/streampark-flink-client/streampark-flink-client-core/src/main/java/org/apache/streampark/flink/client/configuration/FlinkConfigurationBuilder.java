@@ -48,7 +48,6 @@ import org.apache.flink.client.cli.CustomCommandLine;
 import org.apache.flink.client.cli.ExecutionConfigAccessor;
 import org.apache.flink.client.cli.ProgramOptions;
 import org.apache.flink.client.deployment.application.ApplicationConfiguration;
-import org.apache.flink.client.program.PackagedProgramUtils;
 import org.apache.flink.configuration.CheckpointingOptions;
 import org.apache.flink.configuration.ConfigConstants;
 import org.apache.flink.configuration.ConfigOption;
@@ -171,7 +170,7 @@ public final class FlinkConfigurationBuilder extends LoggerSupport {
         if (userJar == null) {
             return;
         }
-        URI jarUri = PackagedProgramUtils.resolveURI(userJar.getAbsolutePath());
+        URI jarUri = userJar.toURI();
         ProgramOptions programOptions = ProgramOptions.create(commandLine);
         ExecutionConfigAccessor.fromProgramOptions(
             programOptions, Collections.singletonList(jarUri.toString()))
