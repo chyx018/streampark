@@ -199,3 +199,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 定位前次 EnvInitializer.uploadClientJar 异常：临时 app.home/client 为空。此次使用已有真实编译产物，不禁用发行目录校验。
 - PostgreSQL 19 仅执行发行 schema 与 data，确认协调行唯一、heartbeat 为 timestamptz。
 - 正式入口隔离回归：org.apache.streampark.common.configuration.ConfigException: Missing key=value for group --spring.sql.init.mode=never。未验收登录、项目打包、跨实例产物共享与引擎恢复。
+
+### 2026-12-15 QuickStart 参数隔离
+- QuickStartRunner 仅将 --quickstart 和其后键值成对交给原解析器，不再误解析 Spring 属性。新增纯 Boot、混合参数和缺值回归；项目准入、产物复用、Shiro 配置定向测试通过。
+- Kiri PostgreSQL 19 和 HDFS 下，正式入口携带 --spring.sql.init.mode=never：启动后 15 秒匿名 POST /resource/page HTTP 401。登录、真实项目打包和引擎恢复仍待验。

@@ -64,10 +64,7 @@ public class QuickStartRunner implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) throws Exception {
 
-        Map<String, Map<String, String>> map =
-            GroupedOptionsParser.parse(args.getSourceArgs());
-
-        Map<String, String> quickstart = map.get("quickstart");
+        Map<String, String> quickstart = quickStartOptions(args);
 
         if (quickstart != null && quickstart.size() == 3) {
             // 1) create flinkEnv
@@ -102,5 +99,21 @@ public class QuickStartRunner implements ApplicationRunner {
                 appBuildPipeService.buildApplication(defaultId, false);
             }
         }
+    }
+
+    static Map<String, String> quickStartOptions(ApplicationArguments args) {
+        // Spring Boot options are independent of the paired QuickStart arguments.
+        java.util.List<String> pairs = new java.util.ArrayList<>();
+        String[] source = args.getSourceArgs();
+        for (int i = 0; i < source.length; i++) {
+            if ("--quickstart".equals(source[i])) {
+                pairs.add(source[i]);
+                if (i + 1 >= source.length || source[i + 1].startsWith("--")) {
+                    break;
+                }
+                pairs.add(source[++i]);
+            }
+        }
+        return GroupedOptionsParser.parse(pairs.toArray(new String[0])).get("quickstart");
     }
 }
