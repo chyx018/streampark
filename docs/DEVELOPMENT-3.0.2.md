@@ -178,3 +178,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### 2026-12-15 正式启动 SQL 回归
 - Kiri PostgreSQL 19 隔离库复现，失败 SQL（占位符）：`SELECT  id,team_id,job_type,project_id,user_id,job_name,job_id,job_manager_url,version_id,cluster_id,flink_image,k8s_namespace,k8s_rest_exposed_type,k8s_pod_template,k8s_jm_pod_template,k8s_tm_pod_template,ingress_template,default_mode_ingress,k8s_hadoop_integration,state,`release`,build,restart_size,restart_count,option_state,alert_id,args,module,options,hot_params,resolve_order,deploy_mode,dynamic_properties,app_type,tracking,jar,jar_check_sum,main_class,start_time,end_time,duration,cp_max_failure_interval,cp_failure_rate_interval,cp_failure_action,TOTAL_TM,HADOOP_USER,total_slot,available_s`。
 - 正式启动尚未通过，不能据此确认登录、构建及多实例验收。
+
+### 2026-12-15 正式入口配置对照
+- 更正：之前仅覆盖 Spring JDBC 连接，测试 YAML 仍保留 h2，导致 PostgreSQL 查询使用 MySQL 的 `release` 反引号；非 LIMIT 错误。重新按行设置 YAML 的 dialect、URL、用户名，独立账号密码由环境注入，取消命令行方言覆盖。
+- Kiri PostgreSQL 19 正式入口匿名资源请求：未收到 HTTP 响应。登录、完整项目打包、跨节点共享及引擎恢复仍待验。
