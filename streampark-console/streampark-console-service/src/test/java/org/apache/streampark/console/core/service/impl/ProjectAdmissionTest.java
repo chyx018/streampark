@@ -78,6 +78,8 @@ class ProjectAdmissionTest {
         DriverManagerDataSource source = new DriverManagerDataSource(url);
         try (Connection keepAlive = source.getConnection()) {
             JdbcTemplate db = new JdbcTemplate(source);
+            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("project-build-lease.sql")).execute(source);
             db.execute("CREATE TABLE t_flink_project(id BIGINT PRIMARY KEY, build_state INT)");
             db.execute("INSERT INTO t_flink_project VALUES (1, 2), (2, 2)");
             CyclicBarrier barrier = new CyclicBarrier(2);
@@ -89,7 +91,10 @@ class ProjectAdmissionTest {
                         DriverManagerDataSource node = new DriverManagerDataSource(url);
                         barrier.await(5, TimeUnit.SECONDS);
                         try {
-                            ProjectServiceImpl.reserve(new DataSourceTransactionManager(node), new JdbcTemplate(node),
+                            ProjectServiceImpl.reserve(
+                                new ProjectBuildLease(new DataSourceTransactionManager(node), new JdbcTemplate(node),
+                                    id),
+                                new DataSourceTransactionManager(node), new JdbcTemplate(node),
                                 id, limit, Project::new);
                             return 1;
                         } catch (ApiAlertException rejected) {
@@ -104,6 +109,33 @@ class ProjectAdmissionTest {
             } finally {
                 pool.shutdownNow();
             }
+        }
+    }
+
+    @Test
+    void expiredOwnerCannotFinishNewBuild() throws Exception {
+        DriverManagerDataSource source = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID());
+        try (Connection keepAlive = source.getConnection()) {
+            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("project-build-lease.sql")).execute(source);
+            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("project-build-lease.sql")).execute(source);
+            JdbcTemplate db = new JdbcTemplate(source);
+            db.execute("CREATE TABLE t_flink_project(id BIGINT PRIMARY KEY, build_state INT)");
+            db.execute("INSERT INTO t_flink_project VALUES (1,2)");
+            DataSourceTransactionManager manager = new DataSourceTransactionManager(source);
+            ProjectBuildLease old = new ProjectBuildLease(manager, db, 1L);
+            ProjectServiceImpl.reserve(old, manager, db, 1L, 1, Project::new);
+            assertThat(old.renew()).isTrue();
+            db.update("UPDATE t_project_build_lease SET heartbeat=? WHERE project_id=1", new java.sql.Timestamp(0));
+            ProjectBuildLease next = new ProjectBuildLease(manager, db, 1L);
+            ProjectServiceImpl.reserve(next, manager, db, 1L, 1, Project::new);
+            assertThat(old.renew()).isFalse();
+            assertThat(old.finish(BuildStateEnum.FAILED.get())).isFalse();
+            assertThat(next.renew()).isTrue();
+            assertThat(next.finish(BuildStateEnum.SUCCESSFUL.get())).isTrue();
+            assertThat(db.queryForObject("SELECT build_state FROM t_flink_project WHERE id=1", Integer.class))
+                .isEqualTo(BuildStateEnum.SUCCESSFUL.get());
         }
     }
 }

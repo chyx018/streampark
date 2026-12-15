@@ -21,7 +21,6 @@ import org.apache.streampark.common.configuration.Constants;
 import org.apache.streampark.common.configuration.GlobalConfiguration;
 import org.apache.streampark.common.configuration.Workspace;
 import org.apache.streampark.common.util.AssertUtils;
-import org.apache.streampark.common.util.CompletableFutureUtils;
 import org.apache.streampark.common.util.FileUtils;
 import org.apache.streampark.common.util.PathUtils;
 import org.apache.streampark.console.base.config.ConsoleOptions;
@@ -217,29 +216,41 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
         return limit >= 0 && running >= limit;
     }
 
+    private final java.util.concurrent.ScheduledExecutorService leaseTimer =
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+
+    @jakarta.annotation.PreDestroy
+    void stopLeaseTimer() {
+        leaseTimer.shutdownNow();
+    }
+
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void build(Long id) throws Exception {
-        Project project = reserve(transactionManager, jdbc, id, maxProjectBuildNum, () -> getById(id));
+        ProjectBuildLease lease = new ProjectBuildLease(transactionManager, jdbc, id);
+        Project project = reserve(lease, transactionManager, jdbc, id, maxProjectBuildNum, () -> getById(id));
         try {
-            submitBuild(id, project);
+            submitBuild(id, project, lease);
         } catch (Exception e) {
-            updateBuildState(id, BuildStateEnum.FAILED.get());
+            lease.finish(BuildStateEnum.FAILED.get());
             throw e;
         }
     }
 
-    static Project reserve(PlatformTransactionManager manager, JdbcTemplate db, Long id, long limit,
+    static Project reserve(ProjectBuildLease lease, PlatformTransactionManager manager, JdbcTemplate db, Long id,
+                           long limit,
                            java.util.function.Supplier<Project> load) {
         TransactionTemplate tx = new TransactionTemplate(manager);
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         tx.setTimeout(10);
         return tx.execute(status -> {
-            // All admission requests lock the same first row. Never hold this lock during a build.
+            // Serialize admission on a permanent row, independent of project deletion.
             List<Long> anchor =
-                db.queryForList("SELECT id FROM t_flink_project ORDER BY id LIMIT 1 FOR UPDATE", Long.class);
-            ApiAlertException.throwIfTrue(anchor.isEmpty(), "Project not found");
+                db.queryForList("SELECT project_id FROM t_project_build_lease WHERE project_id=-1 FOR UPDATE",
+                    Long.class);
+            ApiAlertException.throwIfTrue(anchor.isEmpty(), "Missing project build coordinator");
+            ProjectBuildLease.recover(db);
             int busy = BuildStateEnum.BUILDING.get();
             Long count =
                 db.queryForObject("SELECT COUNT(*) FROM t_flink_project WHERE build_state = ?", Long.class, busy);
@@ -252,18 +263,21 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
                 "UPDATE t_flink_project SET build_state = ? WHERE id = ? AND (build_state IS NULL OR build_state <> ?)",
                 busy, id, busy);
             ApiAlertException.throwIfTrue(changed != 1, "Project unavailable or already building");
+            lease.claim();
             return project;
         });
     }
 
-    private void submitBuild(Long id, Project project) throws Exception {
+    private void submitBuild(Long id, Project project, ProjectBuildLease lease) throws Exception {
 
         String logPath = getBuildLogPath(id);
         ProjectBuildTask projectBuildTask = new ProjectBuildTask(
             logPath,
             project,
             buildStateEnum -> {
-                this.updateBuildState(id, buildStateEnum.get());
+                if (!lease.finish(buildStateEnum.get())) {
+                    return;
+                }
                 if (buildStateEnum == BuildStateEnum.SUCCESSFUL) {
                     this.updateBuildTime(id);
                 }
@@ -284,9 +298,29 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
                     });
                 flinkAppHttpWatcher.init();
             });
-        CompletableFuture<Void> buildTask = CompletableFuture.runAsync(projectBuildTask, executorService);
-        // TODO May need to define parameters to set the build timeout in the future.
-        CompletableFutureUtils.runTimeout(buildTask, 20, TimeUnit.MINUTES);
+        java.util.concurrent.ScheduledFuture<?> pulse = leaseTimer.scheduleWithFixedDelay(() -> {
+            try {
+                lease.renew();
+            } catch (RuntimeException failure) {
+                log.warn("Failed to renew project build {}", id, failure);
+            }
+        }, 30, 30, TimeUnit.SECONDS);
+        try {
+            CompletableFuture.runAsync(() -> {
+                if (lease.renew()) {
+                    projectBuildTask.run();
+                }
+            }, executorService).whenComplete((ignored, failure) -> {
+                pulse.cancel(false);
+                if (failure != null) {
+                    log.error("Project build failed: {}", id, failure);
+                }
+                lease.finish(BuildStateEnum.FAILED.get());
+            });
+        } catch (RuntimeException failure) {
+            pulse.cancel(false);
+            throw failure;
+        }
     }
 
     @Override

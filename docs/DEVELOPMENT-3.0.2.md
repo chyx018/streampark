@@ -155,3 +155,9 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 
 - 各实例使用同一主库、相同 streampark.project.max-build 和同版本。短事务锁定项目表首行，再统计 BUILDING、锁目标行并条件占位，提交后异步构建。锁失败不放行。无需新增中间件。
 - 定向用例：独立 H2 数据源竞争最后名额、同项目并发申请。真实 MySQL、PostgreSQL 双实例与共享目录仍待验。异常退出残留 BUILDING 需核实任务停止后处理，不按固定超时释放。YARN/K8s Application 仍重建。
+
+### 2026-12-15 独立构建租约（替代首行锁）
+
+- 升级前停发构建、排空旧任务，在共享主库单次执行 streampark-console/streampark-console-service/src/main/resources/project-build-lease.sql，再统一升级各节点。未初始化时拒绝构建。所有节点需相同并发上限、数据库时区。
+- 固定 -1 行串行化准入，实例与批次 UUID 标记所有权，30 秒续约。下一次准入回收数据库时间超过 5 分钟未续约的批次，标记失败，不自动重跑。无租约的旧 BUILDING 需人工核实。旧批次不能覆盖新批次构建状态。
+- H2 定向用例涵盖双连接竞争、重复初始化、模拟过期与旧回调。真实 MySQL/PostgreSQL 双实例和网络分区待验；租约不能终止失联的 Maven 子进程，不能代替共享目录隔离。远端镜像及 YARN 仍保守重建。
