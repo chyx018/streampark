@@ -19,6 +19,7 @@ package org.apache.streampark.console.system.controller;
 
 import org.apache.streampark.console.base.handler.GlobalExceptionHandler;
 import org.apache.streampark.console.base.web.FormOrJsonArgumentResolver;
+import org.apache.streampark.console.core.enums.LoginTypeEnum;
 import org.apache.streampark.console.system.security.Authenticator;
 import org.apache.streampark.console.system.service.UserService;
 
@@ -31,6 +32,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,6 +63,36 @@ class PassportControllerMvcTest {
                                          java.util.List<org.springframework.web.method.support.HandlerMethodArgumentResolver> resolvers) {
             resolvers.add(formOrJsonArgumentResolver);
         }
+    }
+
+    @Test
+    void bindsPasswordForm() throws Exception {
+        mockMvc.perform(post("/passport/signin")
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            .param("username", "tester").param("password", "fixture").param("loginType", "PASSWORD"))
+            .andExpect(status().isOk());
+        verify(authenticator).authenticate("tester", "fixture", LoginTypeEnum.PASSWORD);
+    }
+
+    @Test
+    void bindsPasswordJson() throws Exception {
+        mockMvc.perform(post("/passport/signin")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"tester\",\"password\":\"fixture\",\"loginType\":\"PASSWORD\"}"))
+            .andExpect(status().isOk());
+        verify(authenticator).authenticate("tester", "fixture", LoginTypeEnum.PASSWORD);
+    }
+
+    @Test
+    void rejectsMissingOrUnknownTypeBeforeAuthentication() throws Exception {
+        for (String body : new String[]{"{\"username\":\"tester\"}",
+                "{\"username\":\"tester\",\"loginType\":\"unknown\"}"}) {
+            mockMvc.perform(post("/passport/signin").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.token").doesNotExist());
+        }
+        verifyNoInteractions(authenticator);
     }
 
     @Test

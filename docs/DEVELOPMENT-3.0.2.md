@@ -233,4 +233,12 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 
 ### 2026-12-15 登录与 Flink 2.2.1 专项复验
 - Flink 2.2.1 原生：上轮异常 Caused by: java.lang.UnsupportedOperationException: Not supported yet.；未通过 java.util.concurrent.CompletionException: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint Coordinator is suspending. 	at java.base/java.util.concurrent.Completa；本轮测试作业均已终止
-- 正式 Console 隔离库：表单 /passport/signin HTTP 500，未确认登录；异常类型 org.apache.streampark.console.base.exception.ApiAlertException:
+- 正式 Console 隔离库：表单 /passport/signin HTTP 500，未确认登录；异常类型 org.apache.streampark.console.base.exception.ApiAlertException: the login type is null。
+
+### 2026-12-15 正式登录与 Flink 2.2.1 原生恢复复验通过
+
+- 对照 LoginForm.vue、PassportAssembler 和 LoginTypeEnum：`POST /passport/signtype` 返回小写 `password`，而 `/passport/signin` 的 `loginType` 必须使用枚举名称 `PASSWORD`。上次请求漏传该字段。PassportController 在调用认证器前拒绝缺失或未识别的类型，沿用空用户名的 HTTP 200、业务码 0、无会话响应，不默认选择认证方式。合法类型仍交由原认证器检查。
+- JDK 17、Boot 4.1.3：新增 PassportControllerMvcTest 表单、JSON 枚举绑定及缺失/未知类型拒绝测试，与 QuickStartRunnerArgumentsTest、ProjectAdmissionTest、BuildReuseTest、ShiroConfigTest 联跑，14 项全通过。正式入口使用当前编译类、发行依赖及 Kiri PostgreSQL 19 新建隔离库。缺类型表单返回 200/0，完整表单和 JSON 均返回 200/200 且签发令牌；带令牌访问 `/project/list`、`/flink/app/list` 均返回 200/200 和分页结构。进程、临时库及角色已清理。
+- Flink 2.2.1：作业 `d1c60a29d6c28aa84c8ebd2b289b8518` 的异常栈指向 [StreamOperatorStateHandler.snapshotState:275](https://github.com/apache/flink/blob/release-2.2.1/flink-runtime/src/main/java/org/apache/flink/streaming/api/operators/StreamOperatorStateHandler.java#L275)。异步键控状态后端不支持 CANONICAL 保存点，协调器挂起是后续现象。此类作业应显式选 NATIVE；2.2 shim 已支持 `nativeFormat=true`，未更改全局默认值，也未验证跨后端迁移。
+- 原生验证：`StateMachineExample.jar --sleep 10`，并行度 1，两个顶点运行后向 `/jobs/{id}/stop` 发送 `formatType=NATIVE`、`drain=false` 与共享 HDFS targetDirectory，轮询保存点异步结果。原作业 `34003577d749aa9b9c05e24e7e3ba8e8` 到达 FINISHED。使用 `flink run -d -p 1 -s` 和返回的 `hdfs://namenode:9000/tmp/sp_native_c5e5b17398/savepoint-340035-8031135a72ac` 重新提交，新作业 `84a0bdf94bf4d3ed7fc6d0680096fde6` 两个顶点均 RUNNING，`latest.restored.is_savepoint=true` 且 `external_path` 完全一致。复验后已确认新作业 CANCELED。
+- 范围：分页成功不代表项目已打包；原生恢复不代表 Console 端到端通过。下一步仍需正式项目构建、日志及租约核对，Console 两版本提交与恢复、YARN 验证；PostgreSQL 17/18 不阻塞当前工作。

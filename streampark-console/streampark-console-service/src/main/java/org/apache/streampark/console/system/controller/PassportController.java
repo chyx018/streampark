@@ -83,12 +83,12 @@ public class PassportController {
     @PostMapping("signin")
     public RestResponseBody<UserSessionResponse> signin(@FormOrJson PassportSignInRequest request) throws Exception {
 
-        if (StringUtils.isEmpty(request.getUsername())) {
+        LoginTypeEnum loginType = PassportAssembler.toLoginType(request);
+        if (StringUtils.isEmpty(request.getUsername()) || loginType == null) {
             return RestResponseBody.<UserSessionResponse>success(null).extra("code", 0);
         }
 
-        User user = authenticator.authenticate(
-            request.getUsername(), request.getPassword(), PassportAssembler.toLoginType(request));
+        User user = authenticator.authenticate(request.getUsername(), request.getPassword(), loginType);
 
         if (user == null) {
             return RestResponseBody.<UserSessionResponse>success(null).extra("code", 0);
