@@ -289,3 +289,5 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Kiri 验收：后续步骤未完成：RuntimeError。PostgreSQL 17/18 镜像拉取超时，Console 直接 YARN、HA、Kerberos 和完整矩阵未验收。
 
 - Kiri 改用环境变量注入临时库配置后复测：PG19 初始化通过；Linux 发行包启动通过；后续未完成：AssertionError。
+
+- 分项验收（HTML 解析、跟随重定向、检查状态和 MIME）：Linux 新发行包正式密码登录签发令牌，外部 PostgreSQL 19 已确认活跃连接；首页及 60 个本地 JS/CSS 响应状态和 MIME 通过。
