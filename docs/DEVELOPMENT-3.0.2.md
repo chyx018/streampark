@@ -161,3 +161,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 升级前停发构建、排空旧任务，在共享主库单次执行 streampark-console/streampark-console-service/src/main/resources/project-build-lease.sql，再统一升级各节点。未初始化时拒绝构建。所有节点需相同并发上限、数据库时区。
 - 固定 -1 行串行化准入，实例与批次 UUID 标记所有权，30 秒续约。下一次准入回收数据库时间超过 5 分钟未续约的批次，标记失败，不自动重跑。无租约的旧 BUILDING 需人工核实。旧批次不能覆盖新批次构建状态。
 - H2 定向用例涵盖双连接竞争、重复初始化、模拟过期与旧回调。真实 MySQL/PostgreSQL 双实例和网络分区待验；租约不能终止失联的 Maven 子进程，不能代替共享目录隔离。远端镜像及 YARN 仍保守重建。
+
+### Kiri 双进程验证（2026-12-15）
+- MySQL 8.4.13、PostgreSQL 19 独立会话 SQL 验证通过。PostgreSQL 隔离库上两套 Spring Boot 测试入口调用 ProjectServiceImpl.build，限额 1：HTTP 202/409，仅一个 BUILDING。终止占位进程，重试 409；将测试心跳回拨 6 分钟后重试 202，所有者已变更。
+- JDK 17 初次因 Hadoop 反射初始化失败（500），测试 JVM 开放 java.base 下 jdk.internal.loader、java.net、java.lang 后通过。模拟项目读取和任务排队，未覆盖正式控制器、鉴权、完整打包、自然超时和共享目录。
