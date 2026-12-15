@@ -214,3 +214,10 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 1.20 复用前次已完成的保存点；2.2 调用 REST stop，等待异步操作与作业终态。仅验原生引擎，不等于 Console 作业链路。
 - flink120-jm：Flink 1.20.1；保存点 file:/tmp/sp302_f485c2c0d530_flink120-jm/savepoints/savepoint-977292-fdf8af843208；恢复通过：所有顶点 RUNNING，is_savepoint=true，external_path 与保存点一致；测试作业 CANCELED
 - flink-jobmanager：Flink 2.2.1；待验：Kb2luVGFza3QAIkZvcmtKb2luRXhlY3V0b3JDb25maWd1cmF0b3Iuc2NhbGFxAH4AhXBwc3EAfgAPAv////9wcQB+AIdwcQB+AIhxAH4AS3EAfgBMc3EAfgAPAv////9wcQB+AIpwcQB+AItxAH4AS3EAfgBMc3EAfgAPAv////9wcQB+AI1wcQB+AI5xAH4AS3EAfgBMc3EAfgAPAv////9wcQB+AI1wcQB+AJBxAH4AS3EAfgBMc3EAfgAPAv////9wcQB+AJJwcQB+AINxAH4AS3EAfgBMcQB+AJR4'}}；测试作业 CANCELED
+
+### 2026-12-15 Kiri 余项实测
+- PostgreSQL 17：Kiri 本地没有对应 PostgreSQL 镜像，未拉取外部镜像，未验收。
+- PostgreSQL 18：Kiri 本地没有对应 PostgreSQL 镜像，未拉取外部镜像，未验收。
+- Flink 2.2.1 原生：stop Caused by: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint Coordinator is suspending.；savepoints Caused by: org.apache.flink.runtime.checkpoint.CheckpointException: Checkpoint triggering task Source: Events Generator Source (1/1) of job d1c60a29d6c28aa84c8ebd2b289b8518 is not being executed at th；本轮无残留测试作业
+- Console：隔离初始库登录 /passport/signin HTTP 500，未取得令牌；未完成正式项目构建及 Console 提交恢复，不以列表查询替代
+- YARN：hdfs-namenode 有客户端，但 18 秒内未取得节点清单；Kiri 运行中的 RM 候选数 0，应用提交未验收。
