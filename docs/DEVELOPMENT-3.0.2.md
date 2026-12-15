@@ -281,3 +281,9 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 回归：复核 7 组 Surefire 报告，31 项定向测试通过，无失败、错误或跳过。
 - YARN：YARN 原应用及恢复后清理状态：['SUCCEEDED', 'KILLED']
 - 适用范围：Console Remote 两版恢复已验；Linux Console 为 H2 启动验证，Linux YARN 为 Flink 2.2.1 CLI 验证。未覆盖 Linux 外置数据库与 Console 直接提交 YARN 的完整链路、HA、Kerberos、全量矩阵。生产投用前须按目标环境补验。
+
+### 冻结后发行包装配修复
+
+- 保留旧标签。在 JDK 17 下先对 streampark-flink-client-core 执行 install，再以 shaded,webapp 打包 Console；本轮使用已有依赖直接运行 Vite production 构建，跳过重复安装和 pnpm 执行。webapp 静态文件直接复制至 target/classes/static，clean 的 dist 目录按模块 basedir 定位。客户端 17 项、Console 14 项定向测试通过。
+- 新 SNAPSHOT SHA-256 `228aad5d25bf574e8e70903c944fb86c08f4fc0df04d376181b524b159555aeb`。从归档内嵌 JAR 验证首页与本次 dist/index.html 一致，FlinkConfigurationBuilder.class 与客户端构建字节一致。
+- Kiri 验收：后续步骤未完成：RuntimeError。PostgreSQL 17/18 镜像拉取超时，Console 直接 YARN、HA、Kerberos 和完整矩阵未验收。
