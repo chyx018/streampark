@@ -287,3 +287,5 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 保留旧标签。在 JDK 17 下先对 streampark-flink-client-core 执行 install，再以 shaded,webapp 打包 Console；本轮使用已有依赖直接运行 Vite production 构建，跳过重复安装和 pnpm 执行。webapp 静态文件直接复制至 target/classes/static，clean 的 dist 目录按模块 basedir 定位。客户端 17 项、Console 14 项定向测试通过。
 - 新 SNAPSHOT SHA-256 `228aad5d25bf574e8e70903c944fb86c08f4fc0df04d376181b524b159555aeb`。从归档内嵌 JAR 验证首页与本次 dist/index.html 一致，FlinkConfigurationBuilder.class 与客户端构建字节一致。
 - Kiri 验收：后续步骤未完成：RuntimeError。PostgreSQL 17/18 镜像拉取超时，Console 直接 YARN、HA、Kerberos 和完整矩阵未验收。
+
+- Kiri 改用环境变量注入临时库配置后复测：PG19 初始化通过；Linux 发行包启动通过；后续未完成：AssertionError。
