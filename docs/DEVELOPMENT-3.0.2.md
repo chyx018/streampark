@@ -270,3 +270,5 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Kiri 临时 sp302-rm、sp302-nm，Hadoop 3.4.3，default 队列单节点 RUNNING，6144 MB、4 vcores。首次应用 application_1797348585955_0001 运行后 RM proxy POST 返回 405，终止该测试应用，改用对应 JobManager REST。
 - 原生 YARN 保存点恢复尚未完整通过。 应用：application_1797348585955_0002。
 - Linux 发行包 HTTP 尚未验证通过，需继续检查工作目录和启动日志。 客户端定向 17 项、Console 定向 14 项无失败或错误；Console 外层等待超时，Maven 日志 BUILD SUCCESS，已解包。非全量回归，未覆盖 Console 到 YARN、HA 和 Kerberos。
+
+- 复验：启动脚本要求预建应用目录之外的工作区。Flink CLI 按应用 ID 停止，RM 代理读取作业。application_1797348585955_0003 RUNNING；SUCCEEDED hdfs://namenode:9000/tmp/sp302-9cf4e3ed/savepoint-80fda3-5e0a6f4fa243；application_1797348585955_0004 RUNNING；恢复元数据与路径匹配；Linux 原发行脚本启动后登录类型接口通过（隔离 H2）。原生 YARN 与 Console 集成分开验收。
