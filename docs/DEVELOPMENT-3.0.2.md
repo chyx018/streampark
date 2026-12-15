@@ -169,3 +169,8 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### Kiri 自然超时回归（2026-12-15）
 - 正式入口加 app.home 后仍未完成验收，需继续排查。
 - 服务探针：心跳更新=True，终止持有进程后立即重试 409，自然等待 310 秒后重试 202，所有者变化=True。数据库记录年龄及会话时区 -28482.725005|Etc/UTC。未回拨时间。
+
+### 2026-12-15 PostgreSQL 租约时区升级
+- PostgreSQL 新装和升级使用 streampark-console/streampark-console-service/src/main/assembly/script/upgrade/pgsql/3.0.2-project-build-lease.sql，替代通用租约脚本。先停发并排空构建；旧表有非协调记录时拒绝转换，不猜测来源时区。其他数据库沿用原脚本。
+- Kiri PostgreSQL 19 隔离库：旧表有租约时拒绝迁移，排空后重复执行成功。上海写 UTC 读 0.148 秒，反向 0.171 秒。
+- 正式 Bootstrap：未通过，末层异常类型：org.postgresql.util.PSQLException
