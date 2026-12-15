@@ -150,3 +150,8 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - P2-02：构建目录不存在或不可列举时，配置路径查询返回 null。
 - P2-03：单实例内串行检查数量并提交任务，达到上限即拒绝，负值不限、零禁用。拒绝重复构建，提交异常时回写失败。多实例共享限额仍需分布式协调。
 - JDK 17 控制台定向测试 BuildReuseTest、ProjectAdmissionTest：3 通过，0 失败，0 跳过。未做集群发布、并发压测或全量回归。
+
+### 2026-12-15 多实例项目构建准入（替代单实例限制）
+
+- 各实例使用同一主库、相同 streampark.project.max-build 和同版本。短事务锁定项目表首行，再统计 BUILDING、锁目标行并条件占位，提交后异步构建。锁失败不放行。无需新增中间件。
+- 定向用例：独立 H2 数据源竞争最后名额、同项目并发申请。真实 MySQL、PostgreSQL 双实例与共享目录仍待验。异常退出残留 BUILDING 需核实任务停止后处理，不按固定超时释放。YARN/K8s Application 仍重建。

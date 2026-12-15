@@ -17,12 +17,26 @@
 
 package org.apache.streampark.console.core.service.impl;
 
+import org.apache.streampark.console.base.exception.ApiAlertException;
 import org.apache.streampark.console.core.entity.Project;
+import org.apache.streampark.console.core.enums.BuildStateEnum;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -47,5 +61,49 @@ class ProjectAdmissionTest {
         doReturn(project).when(service).getById(1L);
         doReturn(home.resolve("missing").toFile()).when(project).getDistHome();
         assertThat(service.getAppConfPath(1L, "module")).isNull();
+    }
+
+    @Test
+    void differentProjectsShareTheLastSlot() throws Exception {
+        race(2L, 1);
+    }
+
+    @Test
+    void sameProjectCannotBeAdmittedTwice() throws Exception {
+        race(1L, 2);
+    }
+
+    private void race(long second, int limit) throws Exception {
+        String url = "jdbc:h2:mem:" + UUID.randomUUID() + ";LOCK_TIMEOUT=5000";
+        DriverManagerDataSource source = new DriverManagerDataSource(url);
+        try (Connection keepAlive = source.getConnection()) {
+            JdbcTemplate db = new JdbcTemplate(source);
+            db.execute("CREATE TABLE t_flink_project(id BIGINT PRIMARY KEY, build_state INT)");
+            db.execute("INSERT INTO t_flink_project VALUES (1, 2), (2, 2)");
+            CyclicBarrier barrier = new CyclicBarrier(2);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                List<Future<Integer>> results = new ArrayList<>();
+                for (long id : new long[]{1L, second}) {
+                    results.add(pool.submit(() -> {
+                        DriverManagerDataSource node = new DriverManagerDataSource(url);
+                        barrier.await(5, TimeUnit.SECONDS);
+                        try {
+                            ProjectServiceImpl.reserve(new DataSourceTransactionManager(node), new JdbcTemplate(node),
+                                id, limit, Project::new);
+                            return 1;
+                        } catch (ApiAlertException rejected) {
+                            return 0;
+                        }
+                    }));
+                }
+                assertThat(results.get(0).get(15, TimeUnit.SECONDS) + results.get(1).get(15, TimeUnit.SECONDS))
+                    .isEqualTo(1);
+                assertThat(db.queryForObject("SELECT COUNT(*) FROM t_flink_project WHERE build_state=?", Integer.class,
+                    BuildStateEnum.BUILDING.get())).isEqualTo(1);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
     }
 }

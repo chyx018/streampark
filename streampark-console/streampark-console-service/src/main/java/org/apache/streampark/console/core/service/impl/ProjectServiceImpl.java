@@ -53,9 +53,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.File;
 import java.io.IOException;
@@ -203,28 +207,56 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
             .list();
     }
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     static boolean limitReached(long running, long limit) {
         return limit >= 0 && running >= limit;
     }
 
     @Override
-    public synchronized void build(Long id) throws Exception {
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void build(Long id) throws Exception {
+        Project project = reserve(transactionManager, jdbc, id, maxProjectBuildNum, () -> getById(id));
+        try {
+            submitBuild(id, project);
+        } catch (Exception e) {
+            updateBuildState(id, BuildStateEnum.FAILED.get());
+            throw e;
+        }
+    }
 
-        Long currentBuildCount = this.lambdaQuery()
-            .eq(Project::getBuildState, BuildStateEnum.BUILDING.get())
-            .count();
+    static Project reserve(PlatformTransactionManager manager, JdbcTemplate db, Long id, long limit,
+                           java.util.function.Supplier<Project> load) {
+        TransactionTemplate tx = new TransactionTemplate(manager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        tx.setTimeout(10);
+        return tx.execute(status -> {
+            // All admission requests lock the same first row. Never hold this lock during a build.
+            List<Long> anchor =
+                db.queryForList("SELECT id FROM t_flink_project ORDER BY id LIMIT 1 FOR UPDATE", Long.class);
+            ApiAlertException.throwIfTrue(anchor.isEmpty(), "Project not found");
+            int busy = BuildStateEnum.BUILDING.get();
+            Long count =
+                db.queryForObject("SELECT COUNT(*) FROM t_flink_project WHERE build_state = ?", Long.class, busy);
+            ApiAlertException.throwIfTrue(limitReached(count, limit),
+                "The project build limit has been reached: " + limit);
+            db.queryForList("SELECT id FROM t_flink_project WHERE id = ? FOR UPDATE", Long.class, id);
+            Project project = load.get();
+            ApiAlertException.throwIfNull(project, "Project not found");
+            int changed = db.update(
+                "UPDATE t_flink_project SET build_state = ? WHERE id = ? AND (build_state IS NULL OR build_state <> ?)",
+                busy, id, busy);
+            ApiAlertException.throwIfTrue(changed != 1, "Project unavailable or already building");
+            return project;
+        });
+    }
 
-        ApiAlertException.throwIfTrue(
-            limitReached(currentBuildCount, maxProjectBuildNum),
-            String.format(
-                "The project build limit (%d) has been reached",
-                maxProjectBuildNum));
-        Project project = getById(id);
-
-        ApiAlertException.throwIfNull(project, "Project not found");
-        ApiAlertException.throwIfTrue(
-            BuildStateEnum.BUILDING == BuildStateEnum.of(project.getBuildState()),
-            "The project is already building");
+    private void submitBuild(Long id, Project project) throws Exception {
 
         String logPath = getBuildLogPath(id);
         ProjectBuildTask projectBuildTask = new ProjectBuildTask(
@@ -252,14 +284,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
                     });
                 flinkAppHttpWatcher.init();
             });
-        updateBuildState(id, BuildStateEnum.BUILDING.get());
-        CompletableFuture<Void> buildTask;
-        try {
-            buildTask = CompletableFuture.runAsync(projectBuildTask, executorService);
-        } catch (RuntimeException e) {
-            updateBuildState(id, BuildStateEnum.FAILED.get());
-            throw e;
-        }
+        CompletableFuture<Void> buildTask = CompletableFuture.runAsync(projectBuildTask, executorService);
         // TODO May need to define parameters to set the build timeout in the future.
         CompletableFutureUtils.runTimeout(buildTask, 20, TimeUnit.MINUTES);
     }
