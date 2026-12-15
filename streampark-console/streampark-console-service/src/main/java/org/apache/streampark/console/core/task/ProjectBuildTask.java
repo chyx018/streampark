@@ -30,6 +30,9 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.StoredConfig;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -72,9 +75,10 @@ public class ProjectBuildTask extends AbstractLogFileTask {
             fileLogger.error("build error, project name: {} ", project.getName());
             return;
         }
-        stateUpdateConsumer.accept(BuildStateEnum.SUCCESSFUL);
         this.deploy(project);
         notifyReleaseConsumer.accept(fileLogger);
+        // The terminal callback releases the build lease.
+        stateUpdateConsumer.accept(BuildStateEnum.SUCCESSFUL);
     }
 
     @Override
@@ -166,15 +170,11 @@ public class ProjectBuildTask extends AbstractLogFileTask {
             // 1). tar.gz file
             if (appPath.endsWith("tar.gz")) {
                 File deployPath = project.getDistHome();
-                if (!deployPath.exists()) {
-                    deployPath.mkdirs();
-                }
-                // xzvf jar
-                if (app.exists()) {
-                    String cmd =
-                        String.format(
-                            "tar -xzvf %s -C %s", app.getAbsolutePath(), deployPath.getAbsolutePath());
-                    CommandUtils.execute(cmd);
+                Files.createDirectories(deployPath.toPath());
+                String cmd = String.format("tar -xzvf %s -C %s", app.getAbsolutePath(), deployPath.getAbsolutePath());
+                CommandUtils.CommandResult result = CommandUtils.execute(cmd);
+                if (result.code != 0) {
+                    throw new IOException("Failed to extract " + app + ": exit code " + result.code);
                 }
             } else {
                 // 2) .jar file(normal or official standard flink project)
@@ -182,11 +182,9 @@ public class ProjectBuildTask extends AbstractLogFileTask {
                 String moduleName = app.getName().replace(".jar", "");
                 File distHome = project.getDistHome();
                 File targetDir = new File(distHome, moduleName);
-                if (!targetDir.exists()) {
-                    targetDir.mkdirs();
-                }
+                Files.createDirectories(targetDir.toPath());
                 File targetJar = new File(targetDir, app.getName());
-                app.renameTo(targetJar);
+                Files.move(app.toPath(), targetJar.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         }
     }

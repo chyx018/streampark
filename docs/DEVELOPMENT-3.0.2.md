@@ -242,3 +242,10 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Flink 2.2.1：作业 `d1c60a29d6c28aa84c8ebd2b289b8518` 的异常栈指向 [StreamOperatorStateHandler.snapshotState:275](https://github.com/apache/flink/blob/release-2.2.1/flink-runtime/src/main/java/org/apache/flink/streaming/api/operators/StreamOperatorStateHandler.java#L275)。异步键控状态后端不支持 CANONICAL 保存点，协调器挂起是后续现象。此类作业应显式选 NATIVE；2.2 shim 已支持 `nativeFormat=true`，未更改全局默认值，也未验证跨后端迁移。
 - 原生验证：`StateMachineExample.jar --sleep 10`，并行度 1，两个顶点运行后向 `/jobs/{id}/stop` 发送 `formatType=NATIVE`、`drain=false` 与共享 HDFS targetDirectory，轮询保存点异步结果。原作业 `34003577d749aa9b9c05e24e7e3ba8e8` 到达 FINISHED。使用 `flink run -d -p 1 -s` 和返回的 `hdfs://namenode:9000/tmp/sp_native_c5e5b17398/savepoint-340035-8031135a72ac` 重新提交，新作业 `84a0bdf94bf4d3ed7fc6d0680096fde6` 两个顶点均 RUNNING，`latest.restored.is_savepoint=true` 且 `external_path` 完全一致。复验后已确认新作业 CANCELED。
 - 范围：分页成功不代表项目已打包；原生恢复不代表 Console 端到端通过。下一步仍需正式项目构建、日志及租约核对，Console 两版本提交与恢复、YARN 验证；PostgreSQL 17/18 不阻塞当前工作。
+
+### 2026-12-15 正式项目构建与失败重试
+
+- 复现：使用本地 Git 仓库 main 分支、`packaging=pom` 且不含子模块，Maven 成功但没有可部署文件。修复前 `/project/build_log` 报 `can't find tar.gz or jar`，数据库却为 SUCCESSFUL。原因是 ProjectBuildTask 在 deploy 之前就调用成功回调，删除了租约，异常回调随后无法再更正状态。
+- 修复：部署及关联应用通知完成后才标记成功并释放租约。目录创建和 JAR 移动改用 Files.createDirectories、Files.move(REPLACE_EXISTING)，检查 tar 退出码，出错交给原失败回调。该修复不保证跨节点文件写入隔离或多文件部署原子回滚。
+- 正式 Bootstrap + Kiri PostgreSQL 19 隔离库，JDK 17、Maven 3.6.3 离线模式。登录并经 `/project/create`、`/project/list` 获取项目 10000，连续更新同一仓库并请求 `/project/build`、`/project/build_log`，同步查询 t_flink_project.build_state 与该项目租约数。四轮均观察到 BUILDING/1：无产物 → FAILED/0；正常 Java 源码 → SUCCESSFUL/0；Java 编译错误 → FAILED/0；修复重试 → SUCCESSFUL/0。两次成功均检查 `dist/10000/sample-1/sample-1.jar` 中 BuildSample.class 的版本标记，确认 first 被 fixed 替换。测试进程、临时库和角色已清理。
+- ProjectAdmissionTest 5 项、BuildReuseTest 1 项全通过。未单独注入 tar 解压失败；下一阶段为 Console 双版本 Flink 提交、保存点和恢复。
