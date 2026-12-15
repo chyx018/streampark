@@ -203,3 +203,9 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### 2026-12-15 QuickStart 参数隔离
 - QuickStartRunner 仅将 --quickstart 和其后键值成对交给原解析器，不再误解析 Spring 属性。新增纯 Boot、混合参数和缺值回归；项目准入、产物复用、Shiro 配置定向测试通过。
 - Kiri PostgreSQL 19 和 HDFS 下，正式入口携带 --spring.sql.init.mode=never：启动后 15 秒匿名 POST /resource/page HTTP 401。登录、真实项目打包和引擎恢复仍待验。
+
+### 2026-12-15 Kiri Flink 原生引擎验收
+
+- 仅在空闲集群使用内置有状态样例，单并行度，独立作业 ID。恢复需同时满足运行状态与 REST 恢复来源一致，不代表 Console 提交流程已通过。
+- flink120-jm：Flink 1.20.1；独立样例 RUNNING；stop 生成保存点；待验：停止未确认；测试作业状态 FINISHED；保存点 file:/tmp/sp302_f485c2c0d530_flink120-jm/savepoints/savepoint-977292-fdf8af843208
+- flink-jobmanager：Flink 2.2.1；独立样例 RUNNING；待验：WARNING: Unknown module: jdk.compiler specified to --add-exports WARNING: Unknown module: jdk.compiler specified to --add-exports WARNING: Unknown module: jdk.compiler specified to --add-exports；测试作业状态 CANCELED
