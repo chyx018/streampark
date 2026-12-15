@@ -226,3 +226,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 使用独立容器与数据卷，不暴露主机端口。仅记录数据库层实测，不替代登录及作业恢复。
 - PostgreSQL 17：阻塞：couldn't reach Docker Hub: check the network, or set a proxy in Settings → Network (network error: timeout: connect)
 - PostgreSQL 18：阻塞：couldn't reach Docker Hub: check the network, or set a proxy in Settings → Network (network error: timeout: connect)
+
+### Kiri PG 镜像备用来源复验
+- PG 17：Google 镜像缓存及 ECR Public 均未获取镜像，未挂卷。
+- PG 18：Google 镜像缓存及 ECR Public 均未获取镜像，未挂卷。
