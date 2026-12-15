@@ -174,3 +174,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - PostgreSQL 新装和升级使用 streampark-console/streampark-console-service/src/main/assembly/script/upgrade/pgsql/3.0.2-project-build-lease.sql，替代通用租约脚本。先停发并排空构建；旧表有非协调记录时拒绝转换，不猜测来源时区。其他数据库沿用原脚本。
 - Kiri PostgreSQL 19 隔离库：旧表有租约时拒绝迁移，排空后重复执行成功。上海写 UTC 读 0.148 秒，反向 0.171 秒。
 - 正式 Bootstrap：未通过，末层异常类型：org.postgresql.util.PSQLException
+
+### 2026-12-15 正式启动 SQL 回归
+- Kiri PostgreSQL 19 隔离库复现，失败 SQL（占位符）：`SELECT  id,team_id,job_type,project_id,user_id,job_name,job_id,job_manager_url,version_id,cluster_id,flink_image,k8s_namespace,k8s_rest_exposed_type,k8s_pod_template,k8s_jm_pod_template,k8s_tm_pod_template,ingress_template,default_mode_ingress,k8s_hadoop_integration,state,`release`,build,restart_size,restart_count,option_state,alert_id,args,module,options,hot_params,resolve_order,deploy_mode,dynamic_properties,app_type,tracking,jar,jar_check_sum,main_class,start_time,end_time,duration,cp_max_failure_interval,cp_failure_rate_interval,cp_failure_action,TOTAL_TM,HADOOP_USER,total_slot,available_s`。
+- 正式启动尚未通过，不能据此确认登录、构建及多实例验收。
