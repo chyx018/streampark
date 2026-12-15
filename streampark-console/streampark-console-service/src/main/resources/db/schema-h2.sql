@@ -656,3 +656,13 @@ create table if not exists `t_spark_app_backup` (
   `modify_time` datetime default null comment 'modify time',
   primary key(`id`)
 );
+
+-- Permanent admission row for concurrent project builds.
+CREATE TABLE IF NOT EXISTS t_project_build_lease (
+    project_id BIGINT NOT NULL PRIMARY KEY,
+    owner_id VARCHAR(80) NOT NULL,
+    heartbeat TIMESTAMP NOT NULL
+);
+INSERT INTO t_project_build_lease (project_id, owner_id, heartbeat)
+SELECT -1, 'admission', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM t_project_build_lease WHERE project_id = -1);

@@ -191,3 +191,11 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - Kiri NameNode 发布的 RPC 地址 hdfs://127.0.0.1:9000，测试目录单独使用 /tmp 下随机子目录。
 - 正式入口使用 PostgreSQL 隔离库、独立 core-site.xml 和带 authority 的 HDFS URI，未改生产默认值。
 - 匿名资源请求：未通过，末层异常：2026-12-15 21:44:05 | [1;31mERROR[0;39m | [1;33mmain[0;39m | [1;32morg.springframework.boot.SpringApplication[0;39m:852] Application run failed。未验收登录、打包和引擎恢复。
+
+### 2026-12-15 新装数据库与正式入口
+- 新装库：将构建租约表及协调行 -1 纳入三种初始化脚本，PostgreSQL 使用带时区心跳。已有库仍按升级脚本执行。
+- Kiri MySQL 8 测试副本移除建库和选库语句后在随机空库执行，确认固定行唯一。
+- H2 内存库按 MySQL 模式执行完整 schema，确认固定行唯一。
+- 定位前次 EnvInitializer.uploadClientJar 异常：临时 app.home/client 为空。此次使用已有真实编译产物，不禁用发行目录校验。
+- PostgreSQL 19 仅执行发行 schema 与 data，确认协调行唯一、heartbeat 为 timestamptz。
+- 正式入口隔离回归：org.apache.streampark.common.configuration.ConfigException: Missing key=value for group --spring.sql.init.mode=never。未验收登录、项目打包、跨实例产物共享与引擎恢复。

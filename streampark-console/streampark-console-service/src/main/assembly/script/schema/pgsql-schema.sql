@@ -1083,3 +1083,13 @@ create trigger "streampark_t_flink_project_modify_time_tri" before update on "pu
 create trigger "streampark_t_menu_modify_time_tri" before update on "public"."t_menu" for each row execute procedure "public"."update_modify_time"();
 create trigger "streampark_t_role_modify_time_tri" before update on "public"."t_role" for each row execute procedure "public"."update_modify_time"();
 create trigger "streampark_t_user_modify_time_tri" before update on "public"."t_user" for each row execute procedure "public"."update_modify_time"();
+
+-- Permanent admission row for concurrent project builds.
+CREATE TABLE IF NOT EXISTS t_project_build_lease (
+    project_id BIGINT NOT NULL PRIMARY KEY,
+    owner_id VARCHAR(80) NOT NULL,
+    heartbeat TIMESTAMP WITH TIME ZONE NOT NULL
+);
+INSERT INTO t_project_build_lease (project_id, owner_id, heartbeat)
+SELECT -1, 'admission', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM t_project_build_lease WHERE project_id = -1);
