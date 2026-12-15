@@ -186,3 +186,8 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### 2026-12-15 工作目录回归
 - 正式入口使用隔离 PostgreSQL 库，纠正方言后确认下一处阻塞为 HDFS 与 file:/// 不一致。仅调整隔离配置尝试本地工作目录，未改生产默认值。
 - 匿名资源请求：未通过，末层异常： org.apache.streampark.common.configuration.ConfigException: Option 'streampark.workspace.remote' must use the hdfs scheme: file:///G:/code/streampark/streampark-console/streampark。未验收登录、打包和真实 HDFS。
+
+### 2026-12-15 Kiri HDFS 正式入口回归
+- Kiri NameNode 发布的 RPC 地址 hdfs://127.0.0.1:9000，测试目录单独使用 /tmp 下随机子目录。
+- 正式入口使用 PostgreSQL 隔离库、独立 core-site.xml 和带 authority 的 HDFS URI，未改生产默认值。
+- 匿名资源请求：未通过，末层异常：2026-12-15 21:44:05 | [1;31mERROR[0;39m | [1;33mmain[0;39m | [1;32morg.springframework.boot.SpringApplication[0;39m:852] Application run failed。未验收登录、打包和引擎恢复。
