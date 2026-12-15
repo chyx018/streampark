@@ -264,3 +264,9 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 - 部署目标为 Linux Hadoop，Windows 仅作测试。Kiri Linux 容器内以 Java 17 独立进程加载 StreamPark 发行依赖，指定 `HADOOP_CONF_DIR=/opt/hadoop-conf`，通过 `HdfsUtils.upload(src,dst,false,true)` 向 `hdfs://namenode:9000` 的唯一测试目录递归上传。回读 `lib/example.jar`（5450613 字节）和 `conf/test.yaml`（22 字节），逐字节相同并清理 HDFS 测试目录。未带 JVM 开放参数时加载配置失败；保留发行脚本已有的 `--add-opens=java.base/jdk.internal.loader=ALL-UNNAMED` 即复验通过。没有为 Windows NativeIO 修改生产逻辑。本次是 Linux 上传方法实测，非完整 Linux Console、HA 或 Kerberos 验收。
 - 正式 Console Remote 1.20.1 和 2.2.1：正常发布后 `build=false`，再次 `/flink/pipe/build` 传 `forceBuild=false`，流水线 xmin、状态、结果和 JAR 修改时间不变。上传模式直接引用源 JAR；仅在隔离库将历史 shadedJarPath 分别指向不存在和零字节文件，保留上传源。两版均出现新流水线行版本、状态 3、路径重新指向有效上传 JAR，且可启动。验证的是失效引用恢复，不是源文件丢失后重建二进制。
 - 2.2.1 重建后 HDFS 保存点恢复成功；1.20.1 自动检查恢复阶段查询超时，清理后补查 c990823a57a2fb1a1e34e31d5059315a 的 latest.restored，is_savepoint=true，路径与原作业一致。两版测试作业均已终止。YARN 客户端连接 0.0.0.0:8032 失败，未确认可用 ResourceManager、NodeManager 和队列，提交恢复仍待验证。
+
+### 2026-12-15 Linux 发行包和 YARN 专项
+
+- Kiri 临时 sp302-rm、sp302-nm，Hadoop 3.4.3，default 队列单节点 RUNNING，6144 MB、4 vcores。首次应用 application_1797348585955_0001 运行后 RM proxy POST 返回 405，终止该测试应用，改用对应 JobManager REST。
+- 原生 YARN 保存点恢复尚未完整通过。 应用：application_1797348585955_0002。
+- Linux 发行包 HTTP 尚未验证通过，需继续检查工作目录和启动日志。 客户端定向 17 项、Console 定向 14 项无失败或错误；Console 外层等待超时，Maven 日志 BUILD SUCCESS，已解包。非全量回归，未覆盖 Console 到 YARN、HA 和 Kerberos。
