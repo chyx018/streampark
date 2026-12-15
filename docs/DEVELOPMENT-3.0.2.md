@@ -182,3 +182,7 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
 ### 2026-12-15 正式入口配置对照
 - 更正：之前仅覆盖 Spring JDBC 连接，测试 YAML 仍保留 h2，导致 PostgreSQL 查询使用 MySQL 的 `release` 反引号；非 LIMIT 错误。重新按行设置 YAML 的 dialect、URL、用户名，独立账号密码由环境注入，取消命令行方言覆盖。
 - Kiri PostgreSQL 19 正式入口匿名资源请求：未收到 HTTP 响应。登录、完整项目打包、跨节点共享及引擎恢复仍待验。
+
+### 2026-12-15 工作目录回归
+- 正式入口使用隔离 PostgreSQL 库，纠正方言后确认下一处阻塞为 HDFS 与 file:/// 不一致。仅调整隔离配置尝试本地工作目录，未改生产默认值。
+- 匿名资源请求：未通过，末层异常： org.apache.streampark.common.configuration.ConfigException: Option 'streampark.workspace.remote' must use the hdfs scheme: file:///G:/code/streampark/streampark-console/streampark。未验收登录、打包和真实 HDFS。
