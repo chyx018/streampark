@@ -45,6 +45,14 @@ grep "Console metrics" logs/streampark-console-service.log | tail -20
 
 ### 2.2 HDFS 不可用
 
+Linux 生产部署先检查以下条件：
+
+- Console 服务进程的 `HADOOP_CONF_DIR` 应指向可读的集群配置目录。核对 `core-site.xml`、`hdfs-site.xml` 和 `fs.defaultFS`；HA 集群使用实际 nameservice，不照搬本机容器名或回环地址。
+- JDK 17 启动保留发行脚本 `jvm_opts.sh` 中的 `--add-opens=java.base/jdk.internal.loader=ALL-UNNAMED` 等参数。若服务管理器绕过发行脚本，检查 JVM 实际参数。`BuiltinClassLoader.ucp` 反射失败时先核对此项。
+- 使用 Console 运行账号，确认可解析并访问 NameNode、DataNode，在授权的测试子目录上传包含 `lib/` 和 `conf/` 的目录，回读比对文件内容。Windows 测试机的 `NativeIO$Windows.access0` 不作为 Linux 依赖依据。
+- 使用 YARN 时另核对 `yarn-site.xml` 的 ResourceManager 地址或 HA 配置，执行 `yarn node -list -all` 检查可用节点，并核对目标队列。HDFS 读写正常不能替代 YARN 提交和恢复测试。
+
+
 1. 停止 NameNode（`docker stop hdfs-namenode`）。
 2. 远端工作区相关的操作（上传作业包、发布 PyFlink 归档）失败，但控制台保持可用。
 3. PyFlink 归档发布是 best-effort：发布失败只标记状态，本地归档仍可用于共享文件系统的部署。
