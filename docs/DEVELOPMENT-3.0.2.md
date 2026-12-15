@@ -143,3 +143,10 @@ mvn -o -B -Pshaded -pl streampark-console/streampark-console-service -am package
   - savepoint 停止：Remote 模式默认无 `state.savepoints.dir`，需在 cancel 请求显式传 `savepointPath`。传 `hdfs://localhost:9000/streampark/savepoint` 后 Flink JM 容器无法访问宿主机 9000（容器网络），报 `Failed to create savepoint directory`；且解析远端失败响应时触发 `SerializedThrowable` 的 app/ChildFirstClassLoader 双加载类转换错误（次生问题）。Flink REST 直接触发 savepoint 同样因容器网络失败。savepoint 恢复待在容器网络打通（Flink JM 能访问 HDFS）后复验；非 3.0.2 代码缺陷。
   - 过程中 build pipeline 出现非致命 `NoClassDefFoundError: HttpUriRequest`（已下线 connector 的残留引用），不影响 shading 成功与作业提交，属 P1-01 路线 A 的已知副作用。
 - **验证环境**：控制台容器 `sp302-console`（3.0.2 发行包，host 网络，10002，挂载 `/root/streampark-302`、`sp-workspace-302`、`hadoop-conf`、`flink-2.2.1`）；复用 PG `streampark` 库已注册的 Flink 环境 id=10000、集群 id=10000。验证作业已 cancel，Flink `/jobs` 均无 RUNNING。
+
+## 2026-12-15：控制台发布与项目构建审查修复
+
+- P1-01、P1-02、P2-01：在更新发布状态前检查历史流水线。Remote、YARN Session / Per-Job 与 Kubernetes Session 只复用类型匹配、状态成功且结果通过的记录，本地 JAR 必须可读且非空。缺失或不匹配时执行真实构建，不再补写成功记录。YARN Application 和 Kubernetes Application 暂不复用远端产物，每次发布重新构建。
+- P2-02：构建目录不存在或不可列举时，配置路径查询返回 null。
+- P2-03：单实例内串行检查数量并提交任务，达到上限即拒绝，负值不限、零禁用。拒绝重复构建，提交异常时回写失败。多实例共享限额仍需分布式协调。
+- JDK 17 控制台定向测试 BuildReuseTest、ProjectAdmissionTest：3 通过，0 失败，0 跳过。未做集群发布、并发压测或全量回归。

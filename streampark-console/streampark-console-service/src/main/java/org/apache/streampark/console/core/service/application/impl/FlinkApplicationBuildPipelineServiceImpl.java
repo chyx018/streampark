@@ -69,7 +69,6 @@ import org.apache.streampark.flink.packer.pipeline.FlinkYarnApplicationBuildRequ
 import org.apache.streampark.flink.packer.pipeline.PipeWatcher;
 import org.apache.streampark.flink.packer.pipeline.PipelineSnapshot;
 import org.apache.streampark.flink.packer.pipeline.PipelineStatusEnum;
-import org.apache.streampark.flink.packer.pipeline.PipelineStepStatusEnum;
 import org.apache.streampark.flink.packer.pipeline.PipelineTypeEnum;
 import org.apache.streampark.flink.packer.pipeline.ShadedBuildResponse;
 import org.apache.streampark.flink.packer.pipeline.impl.FlinkK8sApplicationBuildPipeline;
@@ -89,9 +88,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -170,11 +167,14 @@ public class FlinkApplicationBuildPipelineServiceImpl
         // check if you need to go through the build process (if the jar and pom have changed,
         // you need to go through the build process, if other common parameters are modified,
         // you don't need to go through the build process)
+        // checkBuildAndUpdate marks a skipped release as done, so validate before calling it.
+        if (!Boolean.TRUE.equals(app.getBuild()) && !canReuse(app.getDeployModeEnum(), getById(appId))) {
+            app.setBuild(true);
+        }
         boolean needBuild = applicationManageService.checkBuildAndUpdate(app);
         if (!needBuild) {
             applicationLog.setSuccess(true);
             applicationLogService.save(applicationLog);
-            recordSkippedBuild(app);
             return true;
         }
         // rollback
@@ -301,6 +301,39 @@ public class FlinkApplicationBuildPipelineServiceImpl
         return saved;
     }
 
+    static boolean canReuse(FlinkDeployMode mode, ApplicationBuildPipeline pipe) {
+        if (pipe == null || pipe.getPipelineStatus() != PipelineStatusEnum.SUCCESS) {
+            return false;
+        }
+        PipelineTypeEnum expected;
+        switch (mode) {
+            case REMOTE:
+            case YARN_SESSION:
+            case YARN_PER_JOB:
+                expected = PipelineTypeEnum.FLINK_STANDALONE;
+                break;
+            case KUBERNETES_NATIVE_SESSION:
+                expected = PipelineTypeEnum.FLINK_NATIVE_K8S_SESSION;
+                break;
+            default:
+                // Local files cannot verify remote YARN artifacts or container images.
+                return false;
+        }
+        if (pipe.getPipeType() != expected) {
+            return false;
+        }
+        BuildResult result = pipe.getBuildResult();
+        if (!(result instanceof ShadedBuildResponse) || !result.pass()) {
+            return false;
+        }
+        String path = ((ShadedBuildResponse) result).shadedJarPath();
+        if (StringUtils.isBlank(path)) {
+            return false;
+        }
+        File jar = new File(path);
+        return jar.isFile() && jar.canRead() && jar.length() > 0;
+    }
+
     private void registerDockerProgressWatcher(BuildPipeline pipeline, FlinkApplication app) {
         pipeline
             .as(FlinkK8sApplicationBuildPipeline.class)
@@ -330,52 +363,6 @@ public class FlinkApplicationBuildPipelineServiceImpl
      * @param appId      application id
      * @param forceBuild forced start pipeline or not
      */
-    /**
-     * Leaves the same bookkeeping a real build would have produced when the application needs no
-     * build, so that starting it still finds its pipeline record.
-     */
-    private void recordSkippedBuild(@Nonnull FlinkApplication app) {
-        if (getById(app.getId()) != null) {
-            return;
-        }
-        PipelineTypeEnum pipeType = skippedBuildPipelineType(app);
-        Map<Integer, PipelineStepStatusEnum> steps = new HashMap<>();
-        Map<Integer, Long> stepTimestamps = new HashMap<>();
-        long now = System.currentTimeMillis();
-        for (Integer step : pipeType.getSteps().keySet()) {
-            steps.put(step, PipelineStepStatusEnum.SUCCESS);
-            stepTimestamps.put(step, now);
-        }
-        saveEntity(
-            new ApplicationBuildPipeline()
-                .setAppId(app.getId())
-                .setPipeType(pipeType)
-                .setPipeStatus(PipelineStatusEnum.SUCCESS)
-                .setTotalStep(steps.size())
-                .setCurStep(steps.size())
-                .setStepStatus(steps)
-                .setStepStatusTimestamp(stepTimestamps)
-                // SubmitRequestResolver needs a passing build result that points at the uploaded JAR.
-                .setBuildResult(
-                    new ShadedBuildResponse(
-                        app.getLocalAppHome(),
-                        app.isUploadResource() && StringUtils.isNotBlank(app.getJar())
-                            ? app.getLocalAppHome() + "/" + app.getJar()
-                            : null))
-                .setModifyTime(new Date()));
-    }
-
-    private static PipelineTypeEnum skippedBuildPipelineType(FlinkApplication app) {
-        FlinkDeployMode mode = app.getDeployModeEnum();
-        if (FlinkDeployMode.isYarnMode(mode)) {
-            return PipelineTypeEnum.FLINK_YARN_APPLICATION;
-        }
-        if (FlinkDeployMode.isKubernetesMode(mode)) {
-            return PipelineTypeEnum.FLINK_NATIVE_K8S_APPLICATION;
-        }
-        return PipelineTypeEnum.FLINK_STANDALONE;
-    }
-
     private void checkBuildEnv(Long appId, boolean forceBuild) {
         FlinkApplication app = applicationManageService.getById(appId);
 

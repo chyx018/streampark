@@ -203,21 +203,28 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
             .list();
     }
 
+    static boolean limitReached(long running, long limit) {
+        return limit >= 0 && running >= limit;
+    }
+
     @Override
-    public void build(Long id) throws Exception {
+    public synchronized void build(Long id) throws Exception {
 
         Long currentBuildCount = this.lambdaQuery()
             .eq(Project::getBuildState, BuildStateEnum.BUILDING.get())
             .count();
 
         ApiAlertException.throwIfTrue(
-            maxProjectBuildNum > -1 && currentBuildCount > maxProjectBuildNum,
+            limitReached(currentBuildCount, maxProjectBuildNum),
             String.format(
-                "The number of running Build projects exceeds the maximum number: %d of max-build-num",
+                "The project build limit (%d) has been reached",
                 maxProjectBuildNum));
         Project project = getById(id);
 
-        this.updateBuildState(project.getId(), BuildStateEnum.BUILDING.get());
+        ApiAlertException.throwIfNull(project, "Project not found");
+        ApiAlertException.throwIfTrue(
+            BuildStateEnum.BUILDING == BuildStateEnum.of(project.getBuildState()),
+            "The project is already building");
 
         String logPath = getBuildLogPath(id);
         ProjectBuildTask projectBuildTask = new ProjectBuildTask(
@@ -245,7 +252,14 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
                     });
                 flinkAppHttpWatcher.init();
             });
-        CompletableFuture<Void> buildTask = CompletableFuture.runAsync(projectBuildTask, executorService);
+        updateBuildState(id, BuildStateEnum.BUILDING.get());
+        CompletableFuture<Void> buildTask;
+        try {
+            buildTask = CompletableFuture.runAsync(projectBuildTask, executorService);
+        } catch (RuntimeException e) {
+            updateBuildState(id, BuildStateEnum.FAILED.get());
+            throw e;
+        }
         // TODO May need to define parameters to set the build timeout in the future.
         CompletableFutureUtils.runTimeout(buildTask, 20, TimeUnit.MINUTES);
     }
@@ -287,8 +301,11 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
         if (project == null || module == null) {
             return null;
         }
-        File appHome = project.getDistHome();
-        Optional<File> fileOptional = Arrays.stream(Objects.requireNonNull(appHome.listFiles()))
+        File[] files = project.getDistHome().listFiles();
+        if (files == null) {
+            return null;
+        }
+        Optional<File> fileOptional = Arrays.stream(files)
             .filter((x) -> x.getName().equals(module))
             .findFirst();
         return fileOptional.map(File::getAbsolutePath).orElse(null);
