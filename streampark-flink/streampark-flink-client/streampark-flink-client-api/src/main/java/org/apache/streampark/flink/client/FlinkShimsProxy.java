@@ -89,6 +89,8 @@ public final class FlinkShimsProxy extends LoggerSupport {
             "org.xml",
             "org.yaml",
             "org.w3c",
+            // Reuse the immutable workspace initialized by the Console, including savepoints.
+            "org.apache.streampark.common.configuration.Workspace",
             "org.apache.hadoop"));
 
     private FlinkShimsProxy() {

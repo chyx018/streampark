@@ -118,6 +118,8 @@ public final class ApplicationBuildPipelineUtils {
     public static void checkOrElseUploadJar(
                                             FsOperator fsOperator, File localJar, String targetJar, String targetDir) {
         if (!fsOperator.exists(targetJar)) {
+            // A previous upload may have left a regular file at the directory path.
+            fsOperator.mkdirs(targetDir);
             fsOperator.upload(localJar.getAbsolutePath(), targetDir, false, true);
         } else if (!FileUtils.equals(localJar, new File(targetJar))) {
             fsOperator.upload(localJar.getAbsolutePath(), targetDir, false, true);
@@ -262,15 +264,14 @@ public final class ApplicationBuildPipelineUtils {
                                             PipelineSnapshot snapshot,
                                             ApplicationLog applicationLog,
                                             MessageService messageService) {
-        Message message = new Message(
-            ServiceHelper.getUserId(),
-            appId,
-            jobDisplayName.concat(" release failed"),
-            ExceptionUtils.stringifyException(snapshot.error().exception()),
-            NoticeTypeEnum.EXCEPTION);
-        messageService.push(message);
-        applicationLog.setException(ExceptionUtils.stringifyException(snapshot.error().exception()));
+        String failure = ExceptionUtils.stringifyException(snapshot.error().exception());
+        applicationLog.setException(failure);
         applicationLog.setSuccess(false);
+        // The worker has no request-bound Shiro subject.
+        if (applicationLog.getUserId() != null) {
+            messageService.push(new Message(applicationLog.getUserId(), appId,
+                jobDisplayName + " release failed", failure, NoticeTypeEnum.EXCEPTION));
+        }
     }
 
     private static void mergeDependency(

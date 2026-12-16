@@ -254,15 +254,21 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project>
             int busy = BuildStateEnum.BUILDING.get();
             Long count =
                 db.queryForObject("SELECT COUNT(*) FROM t_flink_project WHERE build_state = ?", Long.class, busy);
-            ApiAlertException.throwIfTrue(limitReached(count, limit),
-                "The project build limit has been reached: " + limit);
             db.queryForList("SELECT id FROM t_flink_project WHERE id = ? FOR UPDATE", Long.class, id);
             Project project = load.get();
             ApiAlertException.throwIfNull(project, "Project not found");
+            if (java.util.Objects.equals(project.getBuildState(), busy)) {
+                throw new ProjectService.BuildConflict("Project already building");
+            }
+            if (limitReached(count, limit)) {
+                throw new ProjectService.BuildConflict("The project build limit has been reached: " + limit);
+            }
             int changed = db.update(
                 "UPDATE t_flink_project SET build_state = ? WHERE id = ? AND (build_state IS NULL OR build_state <> ?)",
                 busy, id, busy);
-            ApiAlertException.throwIfTrue(changed != 1, "Project unavailable or already building");
+            if (changed != 1) {
+                throw new ProjectService.BuildConflict("Project unavailable or already building");
+            }
             lease.claim();
             return project;
         });

@@ -89,6 +89,12 @@ public interface ProjectService extends IService<Project> {
      * @param id Project id
      * @throws Exception
      */
+    final class BuildConflict extends org.apache.streampark.console.base.exception.ApiAlertException {
+        public BuildConflict(String message) {
+            super(message);
+        }
+    }
+
     void build(Long id) throws Exception;
 
     /**

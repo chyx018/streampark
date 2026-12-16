@@ -1,5 +1,13 @@
 # StreamPark 3.0.2-SNAPSHOT 需求与进度
 
+## 2026-12-16（Linux 验收，更新此前阻塞记录）
+
+- Kiri PostgreSQL 17.12、18.7：各完成建表（35 张）、数据初始化、租约升级脚本连跑两次、Console 双格式登录、分页、Maven 无产物/成功/编译失败/修复重试。固定 Maven 子进程使用 Temurin 17。每库双 JVM：持有者退出，306 秒后另一实例重提，约 312 秒完成，活动租约归零。构建中的重复请求被拒绝但返回 HTTP 500 / 业务码 501，待调整。
+- Linux Console → Flink 2.2.1 YARN Application（deployMode=4）：测试作业 sp302ye17aeab（100001），通过 Console 上传、发布、启动；RM application_1797348585955_0006，JobID bd43210024643ab357e9b322415a9b6f，两个顶点均 RUNNING；Console 取消后 RM FINISHED / KILLED。仅验证运行与取消，不含恢复。
+- 条件：首次 HDFS 上传把 uploads/1 写成文件，保留为 1.first-upload-100001 后创建目录再发布。ApplicationBuildPipelineUtils.checkOrElseUploadJar 在目标 JAR 不存在时先调用 mkdirs，避免跳过同名普通文件冲突检查。JDK 17 离线运行 ApplicationBuildPipelineUtilsTest，临时本地文件系统 3/3 通过（缺目录、已有目录保留其他文件、同名文件报错且不覆盖）；新包仍需在 Linux HDFS 复测。失败回调另报 Shiro UnavailableSecurityManagerException。客户端读取默认 /streampark 而非自定义工作区，临时复制 lib、plugins 到 /streampark/flink/flink 并创建 /streampark/jars，故非干净环境通过。测试 Flink 目录同步夹带 streampark.jwt.key，HDFS 副本权限已改 600；需排除敏感文件、评估轮换并用干净发行目录复测。
+- Hadoop 3.4.3：独立单容器、双 NameNode、单 JournalNode 和单 DataNode，逻辑地址 hdfs://spx；haadmin -failover a b 后确认主备互换，切换前后分别写文件并回读比对成功。容器已回收。未验多节点容灾、自动切换、RM HA 或 Console 长连接跨切换。
+- Kerberos 未验收：KDC 镜像已到位，隔离测试域初始化被终端策略阻止；Hadoop KDiag 确认现有集群使用 simple。需在获准的隔离安全集群实测认证、HDFS 读写和 YARN 提交。
+
 基线：dev @ 8490fb2be，分支 3.0.2。维护规则：需求变更、实现、验证和阻塞当轮更新；候选版本不等于已验证支持。未完成 P0 前不可升级生产。
 
 |编号|需求与验收条件|状态|
@@ -9,7 +17,7 @@
 |P0-02|测试失败阻断发布；隔离 Workspace 初始化，保留生产校验，共享 JVM 回归|已完成（代码+定向回归）|
 |P0-03|Flyway 分库管理 2.2.3 → 3.0.0 → 3.0.1 → 3.0.2；新建与存量升级比对表、序列、索引、菜单、用户作业及回滚恢复|暂缓（用户决策 2026-12-15）|
 |P1-01|HTTP Connector 2xx 成功码改造（2xx 默认成功、可配成功码、回调异常不重复发送）|已下线：上游 #4432 已删除全部 connector 模块，本 fork 跟随上游删除孤儿 connector 源码（用户决策 2026-12-15 路线 A），该能力在 3.0.x 不再存在|
-|P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG17/18 待测|
+|P1-02|PG 17/18 主库，19 独测；MySQL 8.4 兼容，H2 仅开发。区分驱动与服务端，更新部署指南|PG19/MySQL8.4 schema 已验证；PG 17.12/18.7 初始化、登录、分页、构建及 SQL 租约测试通过|
 |P1-03|分批验证 pgJDBC 42.7.x、MySQL 测试驱动 8.4.x、MyBatis-Plus 3.5.x；Shiro 2 或 Spring Security 回归团队权限；Boot BOM 统一 HikariCP、Jackson、SLF4J/Logback，定期及发布依赖检查|HikariCP 4.0.3、SLF4J 1.7.36、Logback 1.2.12、Guava 33.4.8-jre 已落到 POM 并全量回归 + 真机冒烟通过；pgJDBC 42.7.14 / MySQL 8.4.0 已实测；Shiro 2 鉴权模型按用户决策（路线 B）本轮不评估；MyBatis-Plus 仍为 3.5.3.1（已是 3.5.x），升级需单独回归 mapper 行为|
 |P1-04|JDK 17 主线，21 验证；Flink 1.20/2.2 重点，其他 shim 兼容；Spark 3.5/Scala 2.12 与 Spark 4/2.13 分开验证构建、提交、停止、恢复；核对类加载|构建验证已完成（JDK17/JDK21 全绿、Spark 4/2.13 分离构建通过、发行包含 1.18~2.3 全部 shim）；引擎侧作业提交/停止/恢复未验|
 |P2-01|Hadoop 3.4、Guava 33 候选；核对 HBase 可选化、Protobuf 传递依赖，验证 HDFS/YARN|真实 HDFS 3.4.3 发布/回滚 6 项校验通过（并修复 copyHdfs 缺陷）；Hadoop 3.4.3、Guava 33 仅编译级候选验证；YARN 未验|

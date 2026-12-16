@@ -102,6 +102,12 @@ public class ProjectController {
         return RestResponseBody.success();
     }
 
+    @org.springframework.web.bind.annotation.ExceptionHandler(ProjectService.BuildConflict.class)
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
+    public RestResponseBody<Void> buildConflict(ProjectService.BuildConflict conflict) {
+        return RestResponseBody.fail(409L, conflict.getMessage());
+    }
+
     @PostMapping("build_log")
     @RequiresPermissions("project:build")
     @Permission(team = "#request.teamId")

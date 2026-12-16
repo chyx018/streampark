@@ -209,9 +209,38 @@ public class EnvInitializer implements ApplicationRunner {
         }
         String flinkName = flinkLocalDir.getName();
         String flinkHome = appFlink.concat("/").concat(flinkName);
-        if (!fsOperator.exists(flinkHome)) {
-            log.info("{} is not exists,upload beginning....", flinkHome);
-            fsOperator.upload(flinkLocalHome, flinkHome, false, true);
+        String marker = flinkHome + "/.streampark-runtime-v1";
+        if (!fsOperator.exists(marker)) {
+            syncRuntimeJars(fsOperator, flinkLocalDir.toPath(), flinkHome);
+            fsOperator.mkdirs(marker);
+        }
+    }
+
+    static void syncRuntimeJars(FsOperator fs, java.nio.file.Path home, String remote) throws IOException {
+        for (String part : new String[]{"lib", "plugins"}) {
+            java.nio.file.Path source = home.resolve(part);
+            String target = remote + "/" + part;
+            if (Files.isSymbolicLink(source)) {
+                throw new IOException("Refusing linked Flink runtime directory: " + source);
+            }
+            fs.mkdirs(target);
+            if (part.equals("plugins") && Files.notExists(source)) {
+                continue;
+            }
+            try (var paths = Files.walk(source)) {
+                var iterator = paths.iterator();
+                while (iterator.hasNext()) {
+                    var jar = iterator.next();
+                    if (!Files.isRegularFile(jar, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                        || !jar.getFileName().toString().endsWith(".jar")) {
+                        continue;
+                    }
+                    String relative = source.relativize(jar.getParent()).toString().replace(File.separatorChar, '/');
+                    String parent = relative.isEmpty() ? target : target + "/" + relative;
+                    fs.mkdirs(parent);
+                    fs.upload(jar.toAbsolutePath().toString(), parent, false, true);
+                }
+            }
         }
     }
 
